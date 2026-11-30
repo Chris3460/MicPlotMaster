@@ -60,6 +60,13 @@ class ProjectData:
     # (actor, scene_index) -> mic_number
     mic_scene_overrides: Dict[tuple[str, int], int] = field(default_factory=dict)
 
+    # ---------- Plan freshness ----------
+    # actor -> sorted scene IDs, captured whenever the mic plan was built or edited.
+    # Compared with the current show to detect a plan that is out of date.
+    plan_snapshot: Dict[str, List[int]] = field(default_factory=dict)
+    # Scene IDs in order, as they were when the plan was built (adjacent-scene risk depends on it).
+    plan_scene_order: List[int] = field(default_factory=list)
+
     # ---------- Grouping ----------
     grouping_mode: str = "none"  # "none" | "actor" | "character"
     group_names: List[str] = field(default_factory=list)
@@ -111,6 +118,9 @@ class ProjectData:
                 f"{actor}|{scene_idx}": int(mic)
                 for (actor, scene_idx), mic in self.mic_scene_overrides.items()
             },
+
+            "plan_snapshot": {k: list(v) for k, v in self.plan_snapshot.items()},
+            "plan_scene_order": list(self.plan_scene_order),
 
             # grouping
             "grouping_mode": self.grouping_mode,
@@ -168,6 +178,14 @@ class ProjectData:
                 project.mic_scene_overrides[(actor, int(idx))] = int(mic)
             except Exception:
                 continue
+
+        # plan freshness (absent in files saved by older versions)
+        project.plan_snapshot = {
+            str(k): [int(i) for i in v]
+            for k, v in (data.get("plan_snapshot", {}) or {}).items()
+        }
+
+        project.plan_scene_order = [int(i) for i in (data.get("plan_scene_order", []) or [])]
 
         # grouping
         project.grouping_mode = data.get("grouping_mode", "none")

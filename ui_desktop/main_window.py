@@ -1,5 +1,6 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -12,7 +13,7 @@ RECOVERY_FILE = RECOVERY_DIR / "Recovery.mpm2"
 
 
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QAction, QBrush, QColor
+from PyQt6.QtGui import QAction, QBrush, QColor, QKeySequence
 from PyQt6.QtWidgets import (
     QMainWindow,
     QWidget,
@@ -24,7 +25,8 @@ from PyQt6.QtWidgets import (
     QLabel,
     QPushButton,
     QSpinBox,
-    QTabWidget,
+    QSizePolicy,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QTextEdit,
@@ -41,12 +43,18 @@ from core.explain import explain_mic_group
 from core.manual_assignment import build_assignments_from_groups
 from core.final_output import compute_final_mic_numbering
 
-from ui_desktop.scenes_editor import ScenesEditor
-from ui_desktop.cast_editor import CastEditor
+from ui_desktop.show_page import ShowPage
+from ui_desktop.cast_page import CastPage
+from ui_desktop.mics_page import MicsPage
+from ui_desktop.layout_widgets import StepSidebar, ReviewPage, ResultsTable, StaleBanner
+from ui_desktop import labels as L
+from ui_desktop import project_ops as ops
+from ui_desktop.demand_chart import DemandPanel
+from ui_desktop.timeline_highlight import TimelineHighlighter
+from ui_desktop.manual_workspace import ManualMicWorkspace
 from ui_desktop.timeline_view import TimelineView
 from ui_desktop.manual_mic_assignment import ManualMicAssignmentTab
 from ui_desktop.final_output_preview import FinalOutputPreview
-from ui_desktop.grouping_editor import GroupingEditor
 from ui_desktop.help_tab import HelpTab
 
 
@@ -56,14 +64,22 @@ from imports.csv_import import (
     CSVImportError,
 )
 
-from ui_desktop.dca_editor import DCAEditor
 
+
+
+# Workflow steps shown in the left sidebar: (key, label)
+STEPS = [
+    ("show", "Show"),
+    ("cast", "Cast"),
+    ("mics", "Microphones"),
+    ("review", "Review & Export"),
+]
 
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Mic Plot Master 2.0.12")
+        self.setWindowTitle("Mic Plot Master 3.0.1")
 
         # -----------------------------
         # Project state
@@ -83,11 +99,35 @@ class MainWindow(QMainWindow):
         self._suppress_manual_groups_callback = False
 
         # -----------------------------
+        # Undo / redo history: whole-project snapshots (see _record_change)
+        # -----------------------------
+        self._history: list[str] = []
+        self._history_labels: list[str] = []
+        self._hpos = -1
+        self._history_busy = False
+        self._saved_text = None          # project as of the last save/open (None = never matches)
+        self._recovered = False          # this project came from a crash-recovery file
+        self._record_timer = QTimer(self)
+        self._record_timer.setSingleShot(True)
+        self._record_timer.setInterval(300)     # one user action = one undo step
+        self._record_timer.timeout.connect(self._record_change)
+
+        # -----------------------------
         # Menu
         # -----------------------------
+        # -----------------------------
         file_menu = self.menuBar().addMenu("File")
-        
+        edit_menu = self.menuBar().addMenu("Edit")
         help_menu = self.menuBar().addMenu("Help")
+
+        self.act_undo = QAction("Undo", self)
+        self.act_undo.setShortcut(QKeySequence("Ctrl+Z"))
+        self.act_undo.triggered.connect(self.undo)
+        self.act_redo = QAction("Redo", self)
+        self.act_redo.setShortcuts([QKeySequence("Ctrl+Shift+Z"), QKeySequence("Ctrl+Y")])
+        self.act_redo.triggered.connect(self.redo)
+        edit_menu.addAction(self.act_undo)
+        edit_menu.addAction(self.act_redo)
 
         act_user_guide = QAction("User Guide", self)
         act_user_guide.triggered.connect(self.open_user_guide)
@@ -113,8 +153,10 @@ class MainWindow(QMainWindow):
         # ---- CSV Imports ----
         file_menu.addSeparator()
 
-        act_import_scene_csv = QAction("Import Character_Scene_List CSV…", self)
-        act_import_cast_csv = QAction("Import Character_Actor_List CSV…", self)
+        act_import_scene_csv = QAction(L.MENU_IMPORT_SCENES, self)
+        act_import_scene_csv.setStatusTip(L.TIP_IMPORT_SCENES)
+        act_import_cast_csv = QAction(L.MENU_IMPORT_CAST, self)
+        act_import_cast_csv.setStatusTip(L.TIP_IMPORT_CAST)
 
         file_menu.addAction(act_import_scene_csv)
         file_menu.addAction(act_import_cast_csv)
@@ -128,7 +170,7 @@ class MainWindow(QMainWindow):
         act_save_as.triggered.connect(self.save_project_as)
 
         # -----------------------------
-        # Controls
+        # Controls (they are displayed on the Microphones step)
         # -----------------------------
         self.max_sharers = QSpinBox()
         self.max_sharers.setMinimum(1)
@@ -138,105 +180,60 @@ class MainWindow(QMainWindow):
         self.available_mics.setMinimum(1)
         self.available_mics.setValue(24)
 
-        self.btn_generate = QPushButton("Auto‑Assign Microphones")
-        self.btn_manual = QPushButton("Manually Assign Microphones")
+        self.btn_generate = QPushButton("Auto-Assign Microphones")
+        self.btn_generate.clicked.connect(self.generate)
+        self.available_mics.valueChanged.connect(self._refresh_demand_chart)
+        self.max_sharers.valueChanged.connect(self._refresh_demand_chart)
 
+        # -----------------------------
+        # Status bar
+        # -----------------------------
         self.status = QLabel(
             "Solo mics preferred when possible. Adjacent-scene swaps are flagged as last resort."
         )
-        self.status.setWordWrap(True)
+        self.status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.summary_label = QLabel("")
+        self.statusBar().addWidget(self.status, 1)
+        self.statusBar().addPermanentWidget(self.summary_label)
 
         # -----------------------------
-        # Tabs
+        # Workflow sidebar + stacked pages
         # -----------------------------
-        self.tabs = QTabWidget()
+        self.sidebar = StepSidebar(STEPS)
+        self.stack = QStackedWidget()
+        self.sidebar.stepChanged.connect(self._on_step_changed)
 
-        self.scenes_editor = ScenesEditor(
-            self.project,
-            on_change=self.update_controls,
-        )
-        self.cast_editor = CastEditor(
-            self.project,
-            on_change=self.update_controls,
-        )
-        
+        body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
+        self.btn_undo = QPushButton("Undo")
+        self.btn_redo = QPushButton("Redo")
+        self.btn_undo.clicked.connect(self.undo)
+        self.btn_redo.clicked.connect(self.redo)
+        undo_row = QHBoxLayout()
+        undo_row.setContentsMargins(10, 6, 10, 10)
+        undo_row.addWidget(self.btn_undo)
+        undo_row.addWidget(self.btn_redo)
 
-        self.tbl_assignments = QTableWidget()
-        self.tbl_assignments.itemSelectionChanged.connect(self.on_mic_assignment_selected)
-
-        self.txt_explanation = QTextEdit()
-        self.txt_explanation.setReadOnly(True)
-
-        self.tabs.addTab(self.scenes_editor, "Scenes")
-        self.tabs.addTab(self.cast_editor, "Cast")
-
-        self.grouping_editor = GroupingEditor(
-            self.project,
-            on_change=self.on_grouping_changed,
-        )
-        self.tabs.addTab(self.grouping_editor, "Grouping")
-
-        self.tabs.addTab(self.tbl_assignments, "Mic Assignments")
-        self.tabs.addTab(self.txt_explanation, "Mic Explanation")
-
-        self.timeline_view = TimelineView(
-            self.project,
-            self.assignments,
-            on_resolution_changed=self.on_manual_resolution_changed,
-        )
-        self.tabs.addTab(self.timeline_view, "Timeline")
-
-        self.final_output_preview = FinalOutputPreview(self.project, self.assignments)
-        self.tabs.addTab(self.final_output_preview, "Final Output Preview")
-
-        self.manual_tab = ManualMicAssignmentTab(
-            project=self.project,
-            max_sharers_spinbox=self.max_sharers,
-            available_mics_spinbox=self.available_mics,
-            on_groups_changed=self.on_manual_groups_changed,
-        )
-        self.tabs.addTab(self.manual_tab, "Manual Assignment")
-        
-        self.dca_editor = DCAEditor(self.project)
-        self.tabs.addTab(self.dca_editor, "DCA's")
-        
-        self.help_tab = HelpTab()
-        self.tabs.addTab(self.help_tab, "Help")
-
-        # -----------------------------
-        # Layout
-        # -----------------------------
-        top_bar = QHBoxLayout()
-        top_bar.addStretch(1)
-
-        top_bar.addWidget(QLabel("Max sharers per mic:"))
-        top_bar.addWidget(self.max_sharers)
-        top_bar.addSpacing(20)
-
-        top_bar.addWidget(QLabel("Available microphones:"))
-        top_bar.addWidget(self.available_mics)
-        top_bar.addSpacing(20)
-        
-        top_bar.addWidget(self.btn_generate)
-        top_bar.addSpacing(10)
-        top_bar.addWidget(self.btn_manual)
-
-        root = QVBoxLayout()
-        root.addLayout(top_bar)
-        root.addWidget(self.tabs)
-        root.addWidget(self.status)
+        left_col = QVBoxLayout()
+        left_col.setContentsMargins(0, 0, 0, 0)
+        left_col.setSpacing(0)
+        left_col.addWidget(self.sidebar, 1)
+        left_col.addLayout(undo_row)
+        body.addLayout(left_col)
+        body.addWidget(self.stack, 1)
 
         container = QWidget()
-        container.setLayout(root)
+        container.setLayout(body)
         self.setCentralWidget(container)
 
-        # -----------------------------
-        # Wiring
-        # -----------------------------
-        self.btn_generate.clicked.connect(self.generate)
-        self.btn_manual.clicked.connect(self.open_manual_assignment_tab)
-
+        self._build_pages()
+        self._add_navigation_shortcuts()
         self.update_controls()
+        self._history_reset()
+        self.status.setText(
+            "Solo mics preferred when possible. Adjacent-scene swaps are flagged as last resort."
+        )
 
         # Auto-recovery every minute
         self.autosave_timer = QTimer(self)
@@ -297,6 +294,7 @@ class MainWindow(QMainWindow):
             self.save_project_as()
             return
         self.project.save(self.project_path)
+        self._mark_saved()
         self.status.setText("Project saved.")
 
     def save_project_as(self):
@@ -309,118 +307,433 @@ class MainWindow(QMainWindow):
             path += ".mpm2"
         self.project_path = path
         self.project.save(path)
+        self._mark_saved()
         self.status.setText(f"Project saved to {path}")
 
-    def confirm_discard_changes(self) -> bool:
-        if not self.project.scenes and not self.project.characters:
+    def confirm_discard_changes(self, action: str = "continuing") -> bool:
+        """True if it is OK to replace/close the current project (offers to save first)."""
+        if not self._is_dirty():
             return True
         reply = QMessageBox.question(
             self,
-            "Discard current project?",
-            "Any unsaved changes will be lost. Continue?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            "Unsaved changes",
+            f"Save changes to {self._display_name()} before {action}?",
+            QMessageBox.StandardButton.Save
+            | QMessageBox.StandardButton.Discard
+            | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Save,
         )
-        return reply == QMessageBox.StandardButton.Yes
+        if reply == QMessageBox.StandardButton.Cancel:
+            return False
+        if reply == QMessageBox.StandardButton.Save:
+            self.save_project()
+            return not self._is_dirty()      # still dirty = the Save As dialog was cancelled
+        return True                           # Discard
 
-    def rebind_project(self):
-        
+    def closeEvent(self, event):
+        if self.confirm_discard_changes("closing"):
+            self._delete_recovery_file()
+            event.accept()
+        else:
+            event.ignore()
+
+    # =============================
+    # Unsaved-changes tracking
+    # =============================
+    def _is_dirty(self) -> bool:
+        return self._state_text() != self._saved_text
+
+    def _display_name(self) -> str:
+        if self.project_path:
+            return os.path.basename(self.project_path)
+        return "Recovered session" if self._recovered else "Untitled"
+
+    def _update_title(self):
+        if not hasattr(self, "_saved_text"):
+            return
+        self.setWindowTitle(f"{self._display_name()}[*] - Mic Plot Master 3.0.1")
+        self.setWindowModified(self._is_dirty())
+
+    def _mark_saved(self):
+        self._saved_text = self._state_text()
+        self._recovered = False
+        self._delete_recovery_file()          # nothing unsaved any more
+        self._update_title()
+
+    def _delete_recovery_file(self):
+        try:
+            if RECOVERY_FILE.exists():
+                RECOVERY_FILE.unlink()
+        except Exception:
+            pass
+
+    def rebind_project(self, keep_history: bool = False):
+        """
+        Rebuild every page for the current project.
+
+        - Assignments are preserved (they live on the project)
+        - Mic Assignments + Explanation render immediately
+        - Returns to the first step
+        """
         self._suppress_manual_groups_callback = True
-        
+        try:
+            self.assignments = self.project.assignments
+
+            self.mic_explanation_positions.clear()
+            self.mic_adjacency.clear()
+            self.mic_adjacency_events.clear()
+
+            self._build_pages()
+            self.sidebar.select("show")
+            self.update_controls()
+
+            # Render an existing mic plan using the SAME path Auto-Assign uses
+            if self.assignments:
+                self._render_existing_assignments()
+        finally:
+            self._suppress_manual_groups_callback = False
+
+        if not keep_history:
+            self._history_reset()
+
+    # =============================
+    # Page construction + navigation
+    # =============================
+    def _build_pages(self):
         """
-        Rebuilds all tabs and rebinds the current project.
-
-        ✅ Timeline remains untouched
-        ✅ Assignments preserved
-        ✅ Mic Assignments + Explanation render immediately
+        Create all pages for self.project and put them in the stack.
+        Used at startup and whenever a project is opened / created / recovered.
         """
+        # The spin boxes and Auto-Assign button persist across projects, so detach
+        # them before the old pages are deleted (deleting a parent deletes children).
+        for w in (self.max_sharers, self.available_mics, self.btn_generate):
+            w.setParent(None)
 
-        # -----------------------------
-        # Clear tabs
-        # -----------------------------
-        self.tabs.clear()
+        while self.stack.count():
+            old = self.stack.widget(0)
+            self.stack.removeWidget(old)
+            old.deleteLater()
 
-        # -----------------------------
-        # Editors
-        # -----------------------------
-        self.scenes_editor = ScenesEditor(
+        # Step 1 + 2
+        self.show_page = ShowPage(self.project, on_change=self.update_controls)
+        self.cast_page = CastPage(
             self.project,
             on_change=self.update_controls,
-        )
-        self.cast_editor = CastEditor(
-            self.project,
-            on_change=self.update_controls,
+            on_grouping_change=self.on_grouping_changed,
         )
 
-        self.tabs.addTab(self.scenes_editor, "Scenes")
-        self.tabs.addTab(self.cast_editor, "Cast")
+        # Step 3: results widgets (rendered by generate() and friends)
+        self.tbl_assignments = ResultsTable()
+        self.tbl_assignments.itemSelectionChanged.connect(self.on_mic_assignment_selected)
 
-        self.grouping_editor = GroupingEditor(
-            self.project,
-            on_change=self.on_grouping_changed,
-        )
-        self.tabs.addTab(self.grouping_editor, "Grouping")
+        self.txt_explanation = QTextEdit()
+        self.txt_explanation.setReadOnly(True)
 
-        # -----------------------------
-        # Mic tables (existing widgets)
-        # -----------------------------
-        self.tabs.addTab(self.tbl_assignments, "Mic Assignments")
-        self.tabs.addTab(self.txt_explanation, "Mic Explanation")
+        # "Plan is out of date" banners (Microphones + Review steps)
+        self.mics_banner = StaleBanner()
+        self.review_banner = StaleBanner()
+        self.mics_banner.keep_clicked.connect(self._keep_plan)
+        self.review_banner.keep_clicked.connect(self._keep_plan)
 
-        # -----------------------------
-        # Canonical assignments sync
-        # -----------------------------
-        self.assignments = self.project.assignments
+        self.demand_panel = DemandPanel()
+        self.demand_panel.scene_clicked.connect(self._on_demand_scene_clicked)
 
-        self.mic_explanation_positions.clear()
-        self.mic_adjacency.clear()
-        self.mic_adjacency_events.clear()
-
-        # -----------------------------
-        # Timeline
-        # -----------------------------
+        # Step 4
         self.timeline_view = TimelineView(
             self.project,
             self.assignments,
             on_resolution_changed=self.on_manual_resolution_changed,
         )
-        self.tabs.addTab(self.timeline_view, "Timeline")
-
-        # -----------------------------
-        # Final Output Preview
-        # -----------------------------
-        self.final_output_preview = FinalOutputPreview(
-            self.project, self.assignments
+        self.timeline_highlighter = TimelineHighlighter(self.timeline_view)
+        self.final_output_preview = FinalOutputPreview(self.project, self.assignments)
+        self.review_page = ReviewPage(
+            self.timeline_view, self.final_output_preview, banner=self.review_banner
         )
-        self.tabs.addTab(self.final_output_preview, "Final Output Preview")
 
-        # -----------------------------
-        # Manual Assignment
-        # -----------------------------
-        self.manual_tab = ManualMicAssignmentTab(
+        # Step 3: manual workspace + the page that hosts everything mic-related
+        self.manual_tab = ManualMicWorkspace(
             project=self.project,
             max_sharers_spinbox=self.max_sharers,
             available_mics_spinbox=self.available_mics,
             on_groups_changed=self.on_manual_groups_changed,
         )
-        self.tabs.addTab(self.manual_tab, "Manual Assignment")
-        
-        self.dca_editor = DCAEditor(self.project)
-        self.tabs.addTab(self.dca_editor, "DCA's")
+        self.mics_page = MicsPage(
+            self.max_sharers,
+            self.available_mics,
+            self.btn_generate,
+            self.tbl_assignments,
+            self.txt_explanation,
+            self.manual_tab,
+            banner=self.mics_banner,
+            demand_panel=self.demand_panel,
+        )
 
-        # -----------------------------
-        # Final UI sync
-        # -----------------------------
-        self.tabs.setCurrentIndex(0)
-        self.update_controls()
+        self._pages = {
+            "show": self.show_page,
+            "cast": self.cast_page,
+            "mics": self.mics_page,
+            "review": self.review_page,
+        }
+        for key, _label in STEPS:
+            self.stack.addWidget(self._pages[key])
 
-        # ✅ CRITICAL: render existing mic plan using the SAME
-        # path Auto-Assign uses at the UI layer
-        if self.assignments:
-            self._render_existing_assignments()
-                        
-        self._suppress_manual_groups_callback = False
+        self.stack.setCurrentIndex(self.sidebar.index_of(self.sidebar.current_key()))
+
+    def _on_step_changed(self, key: str):
+        page = getattr(self, "_pages", {}).get(key)
+        if page is not None:
+            self.stack.setCurrentWidget(page)
+        if key == "review" and hasattr(self, "timeline_view"):
+            self.timeline_view.refresh()
+            self.final_output_preview.refresh()
+
+    def goto_step(self, key: str):
+        """Switch to a workflow step: 'show', 'cast', 'mics' or 'review'."""
+        self.sidebar.select(key)
+
+    def _add_navigation_shortcuts(self):
+        for n, (key, _label) in enumerate(STEPS, start=1):
+            act = QAction(self)
+            act.setShortcut(f"Ctrl+{n}")
+            act.triggered.connect(lambda _checked=False, k=key: self.goto_step(k))
+            self.addAction(act)
+
+    # =============================
+    # Is the mic plan still valid for the current show?
+    # =============================
+    def _mark_plan_current(self):
+        """Remember the show as it is right now as the show this plan was made for."""
+        p = self.project
+        p.plan_snapshot = ops.mic_demand_snapshot(p) if p.assignments else {}
+        p.plan_scene_order = [s.id for s in p.scenes] if p.assignments else []
+        self._refresh_sidebar()
+
+    def _plan_changes(self) -> list[str]:
+        """What changed in the show since the plan was built (empty list = still valid)."""
+        p = self.project
+        if not p.assignments:
+            return []
+        now = ops.mic_demand_snapshot(p)
+        old = p.plan_snapshot
+        if not old:
+            # File saved before change tracking: if the plan still covers exactly the
+            # people who need mics, trust it and start tracking from here.
+            plan_actors = {a for m in p.assignments for a in (m.actors or [])}
+            if plan_actors == set(now):
+                p.plan_snapshot = now
+                p.plan_scene_order = [s.id for s in p.scenes]
+                return []
+            old = {a: None for a in plan_actors}
+        if not p.plan_scene_order and p.plan_snapshot:
+            # Saved before scene order was tracked: start tracking from the current order.
+            p.plan_scene_order = [s.id for s in p.scenes]
+        return (
+            ops.describe_plan_changes(old, now)
+            + ops.describe_order_changes(p.plan_scene_order, p.scenes)
+        )
+
+    # =============================
+    # Mic demand chart
+    # =============================
+    def _refresh_demand_chart(self, *_):
+        if not hasattr(self, "demand_panel"):
+            return
+        labels = []
+        for n, sc in enumerate(self.project.scenes, start=1):
+            pages = ops.scene_pages(sc)
+            labels.append(f"{n}. {sc.name}" + (f" ({pages})" if pages else ""))
+        self.demand_panel.set_data(
+            ops.scene_demand(self.project),
+            labels,
+            self.available_mics.value(),
+            self.max_sharers.value(),
+        )
+
+    def _on_demand_scene_clicked(self, scene_index: int):
+        self.goto_step("show")
+        self.show_page.select_scene_by_index(scene_index)
+
+    # =============================
+    # Undo / redo
+    # =============================
+    # Every change leaves the whole project as JSON in self._history. Undo rebuilds the
+    # project from the previous snapshot. Changes are noticed by _refresh_sidebar() (which
+    # runs after nearly every edit); a short timer groups a burst of notifications - such
+    # as Auto-Assign - into ONE undo step.
+    HISTORY_LIMIT = 100
+
+    # (what changed in the project file) -> (plain-English name)
+    _CHANGE_NAMES = [
+        (("scenes",), "scene edit"),
+        (("characters",), "character edit"),
+        (("character_to_actor", "actors"), "casting change"),
+        (("dca_names", "dca_assignments"), "DCA change"),
+        (("actor_groups", "character_groups", "group_names", "grouping_mode"), "grouping change"),
+        (("assignments", "mic_scene_overrides", "plan_snapshot", "plan_scene_order"), "mic plan change"),
+        (("character_sort_mode", "actor_sort_mode", "all_character_custom_order"), "sort order change"),
+    ]
+
+    def _state_text(self) -> str:
+        data = self.project.to_dict()
+        data.pop("last_modified", None)        # changes on every save, not an edit
+        return json.dumps(data, sort_keys=True)
+
+    def _describe_change(self, old_text: str, new_text: str) -> str:
+        old, new = json.loads(old_text), json.loads(new_text)
+        names = [
+            label for keys, label in self._CHANGE_NAMES
+            if any(old.get(k) != new.get(k) for k in keys)
+        ]
+        return " + ".join(names[:2]) if names else "edit"
+
+    def _history_reset(self):
+        """Start a fresh history from the project as it is now (new / open / recover)."""
+        if not hasattr(self, "_record_timer"):
+            return
+        self._record_timer.stop()
+        self._history = [self._state_text()]
+        self._history_labels = [""]
+        self._hpos = 0
+        self._saved_text = self._history[0]
+        self._recovered = False
+        self._update_undo_actions()
+
+    def _schedule_record(self):
+        if getattr(self, "_history_busy", False) or not getattr(self, "_history", None):
+            return
+        self._record_timer.start()
+
+    def _record_change(self, label: str | None = None):
+        if self._history_busy or not self._history:
+            return
+        text = self._state_text()
+        if text == self._history[self._hpos]:
+            return
+        label = label or self._describe_change(self._history[self._hpos], text)
+
+        del self._history[self._hpos + 1:]            # a new edit ends the redo chain
+        del self._history_labels[self._hpos + 1:]
+        self._history.append(text)
+        self._history_labels.append(label)
+        self._hpos += 1
+
+        if len(self._history) > self.HISTORY_LIMIT:
+            del self._history[0]
+            del self._history_labels[0]
+            self._hpos -= 1
+        self._update_undo_actions()
+
+    def _update_undo_actions(self):
+        if not hasattr(self, "act_undo"):
+            return
+        can_undo = self._hpos > 0
+        can_redo = 0 <= self._hpos < len(self._history) - 1
+        undo_label = self._history_labels[self._hpos] if can_undo else ""
+        redo_label = self._history_labels[self._hpos + 1] if can_redo else ""
+
+        self.act_undo.setEnabled(can_undo)
+        self.act_redo.setEnabled(can_redo)
+        self.act_undo.setText(f"Undo {undo_label}" if can_undo else "Undo")
+        self.act_redo.setText(f"Redo {redo_label}" if can_redo else "Redo")
+        self.btn_undo.setEnabled(can_undo)
+        self.btn_redo.setEnabled(can_redo)
+        self.btn_undo.setToolTip(f"Undo {undo_label} (Ctrl+Z)" if can_undo else "Nothing to undo")
+        self.btn_redo.setToolTip(f"Redo {redo_label} (Ctrl+Shift+Z)" if can_redo else "Nothing to redo")
+        self._update_title()
+
+    def undo(self):
+        self._step_history(-1)
+
+    def redo(self):
+        self._step_history(+1)
+
+    def _step_history(self, delta: int):
+        # A change made a split second ago may still be waiting to be recorded.
+        if self._record_timer.isActive():
+            self._record_timer.stop()
+            self._record_change()
+
+        target = self._hpos + delta
+        if not (0 <= target < len(self._history)):
+            return
+        label = self._history_labels[self._hpos if delta < 0 else target]
+
+        self._restore_state(self._history[target])
+        self._hpos = target
+        self._history[target] = self._state_text()    # the rebuild may normalise details
+        self._update_undo_actions()
+        self.status.setText(("Undid: " if delta < 0 else "Redid: ") + label)
+
+    def _restore_state(self, text: str):
+        """Replace the project with a snapshot, staying on the same step and scene."""
+        step = self.sidebar.current_key()
+        scene = self.show_page.current_scene
+        scene_id = scene.id if scene else None
+
+        self._history_busy = True
+        try:
+            self.project = ProjectData.from_dict(json.loads(text))
+            self.assignments = self.project.assignments
+            self.rebind_project(keep_history=True)
+            self.sidebar.select(step)
+            if scene_id is not None:
+                for i, sc in enumerate(self.project.scenes):
+                    if sc.id == scene_id:
+                        self.show_page.select_scene_by_index(i)
+                        break
+        finally:
+            self._history_busy = False
+            self._record_timer.stop()
+
+    def _keep_plan(self):
+        self._mark_plan_current()
+
+    def _refresh_sidebar(self):
+        """Per-step status badges + the summary on the right of the status bar."""
+        if not hasattr(self, "sidebar"):
+            return
+        self._schedule_record()
+
+        p = self.project
+        uncast = uncast_characters_used(p)
+        self._refresh_demand_chart()
+        changes = self._plan_changes()
+        if hasattr(self, "mics_banner"):
+            self.mics_banner.set_changes(
+                changes, "Click Auto-Assign to rebuild it, or adjust it in Manual mode."
+            )
+            self.review_banner.set_changes(
+                changes, "Rebuild it on the Microphones step before you export."
+            )
+        has_scene_chars = any(s.characters for s in p.scenes)
+
+        badges = {
+            "show": ("\u2713" if has_scene_chars else "", "Scenes, characters and DCAs"),
+            "cast": (
+                (f"\u26a0 {len(uncast)}" if uncast else ("\u2713" if p.characters else "")),
+                (f"{len(uncast)} character(s) in scenes are not cast yet"
+                 if uncast else "Casting and grouping"),
+            ),
+            "mics": (
+                "\u26a0" if changes else ("\u2713" if p.assignments else ""),
+                "The mic plan is out of date - see the banner" if changes
+                else "Auto or manual mic assignment",
+            ),
+            "review": ("", "Timeline and final output"),
+        }
+        for n, (key, _label) in enumerate(STEPS, start=1):
+            badge, tip = badges[key]
+            self.sidebar.set_badge(key, badge, f"{tip}  (Ctrl+{n})")
+
+        self.summary_label.setText(
+            f"{len(p.scenes)} scenes  |  {len(p.characters)} characters  |  "
+            f"{len(p.actors)} actors  |  {len(p.assignments)} mics   "
+        )
         
     def autosave_recovery(self):
+        if not self._is_dirty():
+            self._delete_recovery_file()      # everything is saved: nothing to recover
+            return
         if not self.project.scenes and not self.project.characters:
             return
 
@@ -460,10 +773,13 @@ class MainWindow(QMainWindow):
                     str(RECOVERY_FILE)
                 )
 
-                self.project_path = "Recovered Session"
+                self.project_path = None          # Save will ask where to save it
                 self.assignments = self.project.assignments
 
                 self.rebind_project()
+                self._recovered = True
+                self._saved_text = None           # recovered work is, by definition, unsaved
+                self._update_title()
 
                 self.status.setText(
                     "Recovered previous session."
@@ -476,66 +792,129 @@ class MainWindow(QMainWindow):
                     str(e)
                 )
 
-        try:
-            if RECOVERY_FILE.exists():
-                RECOVERY_FILE.unlink()
-        except Exception:
-            pass
+        if not self._recovered:               # keep it until the recovered work is saved
+            self._delete_recovery_file()
 
 
             
         
 # =============================   ============
+    def _csv_error_text(self, error: Exception) -> str:
+        """The importer names its files 'Character_Scene_List.csv' etc.; show our wording instead."""
+        return (
+            str(error)
+            .replace("Character_Scene_List.csv", L.ERROR_NAME_SCENES)
+            .replace("Character_Actor_List.csv", L.ERROR_NAME_CAST)
+        )
+
+    def _ask_replace(self, title: str, text: str) -> bool:
+        return QMessageBox.question(
+            self, title, text,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        ) == QMessageBox.StandardButton.Yes
+
+    def _clear_mic_plan_after_import(self):
+        self.project.mic_scene_overrides.clear()
+        self.project.plan_snapshot.clear()
+        self.project.plan_scene_order.clear()
+        self.project.assignments.clear()
+        self.assignments = self.project.assignments
+        self.mic_explanation_positions.clear()
+        self.mic_adjacency.clear()
+        self.mic_adjacency_events.clear()
+
     def import_scene_list_csv(self):
         path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Import Character_Scene_List CSV",
-            filter="CSV Files (*.csv)",
+            self, L.DIALOG_IMPORT_SCENES, filter=L.CSV_FILTER,
         )
         if not path:
             return
+        if self.project.scenes and not self._ask_replace(
+            L.DIALOG_IMPORT_SCENES, L.CONFIRM_IMPORT_SCENES
+        ):
+            return
+
+        # The import numbers the scenes afresh, and DCAs are stored by scene number, so
+        # remember each scene's DCAs by NAME and put them back on the matching new scene.
+        old_dcas = {}
+        for sc in self.project.scenes:
+            names = self.project.dca_names.get(sc.id)
+            if names:
+                old_dcas.setdefault(
+                    sc.name.strip().casefold(),
+                    (sc.name, list(names), dict(self.project.dca_assignments.get(sc.id, {}))),
+                )
 
         try:
             import_character_scene_list_csv(path, self.project)
-
-            # Clear existing mic plan (inputs changed)
-            self.project.assignments.clear()
-            self.assignments = self.project.assignments
-            self.mic_explanation_positions.clear()
-            self.mic_adjacency.clear()
-            self.mic_adjacency_events.clear()
-
-            self.rebind_project()
-            self.status.setText(f"Imported scenes from {path}")
-
         except CSVImportError as e:
-            QMessageBox.critical(self, "CSV Import Error", str(e))
+            QMessageBox.critical(self, L.DIALOG_IMPORT_ERROR, self._csv_error_text(e))
+            return
 
+        self.project.dca_names.clear()
+        self.project.dca_assignments.clear()
+        for sc in self.project.scenes:
+            hit = old_dcas.pop(sc.name.strip().casefold(), None)
+            if hit:
+                _name, names, assign = hit
+                in_scene = set(ops.actors_in_scene(self.project, sc))
+                self.project.dca_names[sc.id] = names
+                self.project.dca_assignments[sc.id] = {
+                    a: d for a, d in assign.items() if a in in_scene and d in names
+                }
+
+        self._clear_mic_plan_after_import()
+        self.rebind_project(keep_history=True)
+        self.status.setText(
+            f"Imported {len(self.project.scenes)} scenes and "
+            f"{len(self.project.characters)} characters from {path}"
+        )
+        self._record_change("scene import")        # one undo step: "Undo scene import"
+
+        if old_dcas:
+            lost = [name for name, _n, _a in old_dcas.values()]
+            QMessageBox.information(
+                self,
+                L.DIALOG_IMPORT_SCENES,
+                "These scenes had DCAs, but no scene in the file has the same name, so "
+                "their DCAs were removed:\n\n"
+                + "\n".join(f"  - {n}" for n in lost[:10])
+                + (f"\n  ...and {len(lost) - 10} more" if len(lost) > 10 else "")
+                + "\n\nYou can undo the import with Ctrl+Z.",
+            )
 
     def import_cast_list_csv(self):
         path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Import Character_Actor_List CSV",
-            filter="CSV Files (*.csv)",
+            self, L.DIALOG_IMPORT_CAST, filter=L.CSV_FILTER,
         )
         if not path:
+            return
+        if any(self.project.character_to_actor.values()) and not self._ask_replace(
+            L.DIALOG_IMPORT_CAST, L.CONFIRM_IMPORT_CAST
+        ):
             return
 
         try:
             import_character_actor_list_csv(path, self.project)
-
-            # Clear mic plan (casting change affects timelines)
-            self.project.assignments.clear()
-            self.assignments = self.project.assignments
-            self.mic_explanation_positions.clear()
-            self.mic_adjacency.clear()
-            self.mic_adjacency_events.clear()
-
-            self.rebind_project()
-            self.status.setText(f"Imported cast list from {path}")
-
         except CSVImportError as e:
-            QMessageBox.critical(self, "CSV Import Error", str(e))
+            QMessageBox.critical(self, L.DIALOG_IMPORT_ERROR, self._csv_error_text(e))
+            return
+
+        # Actors that are no longer in the show shouldn't leave groups / DCAs behind.
+        current = set(self.project.actors)
+        self.project.actor_groups = {
+            a: g for a, g in self.project.actor_groups.items() if a in current
+        }
+        for assign in self.project.dca_assignments.values():
+            for a in [a for a in assign if a not in current]:
+                del assign[a]
+
+        self._clear_mic_plan_after_import()
+        self.rebind_project(keep_history=True)
+        self.status.setText(f"Imported cast list from {path}")
+        self._record_change("cast list import")
+
     # CSV Imports
 
 
@@ -685,6 +1064,8 @@ class MainWindow(QMainWindow):
                 finally:
                     self._suppress_manual_groups_callback = old_suppress
 
+            self._mark_plan_current()
+
     # =============================
     # Helpers: adjacency extraction (structured)
     # =============================
@@ -758,6 +1139,8 @@ class MainWindow(QMainWindow):
         """
         if not self.assignments:
             return
+
+        self._refresh_sidebar()
 
         # ---- Adjacency + explanation need the same setup as generate() ----
         self.mic_explanation_positions.clear()
@@ -833,7 +1216,8 @@ class MainWindow(QMainWindow):
         self.timeline_view.refresh()
         self.final_output_preview.refresh()
 
-        self.tabs.setCurrentWidget(self.timeline_view)
+        self.goto_step("review")
+        self.review_page.show_timeline()
 
         names = "\n".join(
             f"• {name}" for name in unassigned_actors
@@ -846,7 +1230,7 @@ class MainWindow(QMainWindow):
                 "Mic Plot Master assigned as much of the show as possible, "
                 "but could not place the following actor(s) on one microphone:\n\n"
                 f"{names}\n\n"
-                "The Timeline now includes a red UNASSIGNED row.\n\n"
+                "The Timeline now includes an UNASSIGNED row.\n\n"
                 "Right-click an actor's scene in that row to assign that scene "
                 "or block to an available microphone.\n\n"
                 "Final output and Excel export will remain unavailable until "
@@ -997,7 +1381,7 @@ class MainWindow(QMainWindow):
                 "Adjacent-scene swap risk detected",
                 "A mic plan was generated, but it contains adjacent-scene swaps (last resort).\n\n"
                 f"Risky mic(s): {', '.join(risky_mics)}\n\n"
-                "See Mic Explanation for exact scene boundaries (# + pages) and risk summary.\n"
+                "See the explanation panel on the Microphones step for exact scene boundaries and a risk summary.\n"
                 "Tips to eliminate adjacent swaps:\n"
                 "• Increase available microphones\n"
                 "• Reduce mic-demand overlap by scenes\n"
@@ -1055,7 +1439,8 @@ class MainWindow(QMainWindow):
         #   - Mic-by-mic details
         self._build_explanation_with_risk_summary()
 
-        self.tabs.setCurrentIndex(2)
+        self.goto_step("mics")
+        self.mics_page.show_auto()
 
     def _build_explanation_with_risk_summary(self):
         # Build act inference
@@ -1175,15 +1560,16 @@ class MainWindow(QMainWindow):
         if pos is None:
             return
 
+        # Jump so the selected mic's section is at the TOP of the explanation pane:
+        # go to the end first, then back to the target (ensureCursorVisible scrolls minimally).
         cur = self.txt_explanation.textCursor()
-        cur.setPosition(pos)
+        cur.movePosition(cur.MoveOperation.End)
         self.txt_explanation.setTextCursor(cur)
         self.txt_explanation.ensureCursorVisible()
 
-        for i in range(self.tabs.count()):
-            if self.tabs.tabText(i) == "Mic Explanation":
-                self.tabs.setCurrentIndex(i)
-                break
+        cur.setPosition(pos)
+        self.txt_explanation.setTextCursor(cur)
+        self.txt_explanation.ensureCursorVisible()
 
     # =============================
     # Exports
@@ -1203,6 +1589,7 @@ class MainWindow(QMainWindow):
         has_demand = bool(timelines)  # any mic users, including UNCAST placeholders
 
         self.btn_generate.setEnabled(has_demand)
+        self._refresh_sidebar()
  
 
     def on_grouping_changed(self):
@@ -1210,16 +1597,15 @@ class MainWindow(QMainWindow):
         Grouping affects ONLY final mic numbering (preview + export),
         never the timeline or internal mic IDs.
         """
+        self._schedule_record()
         if hasattr(self, "final_output_preview"):
             self.final_output_preview.refresh()        
     # =============================
     # Manual assignment integration
     # =============================
     def open_manual_assignment_tab(self):
-        for i in range(self.tabs.count()):
-            if self.tabs.tabText(i) == "Manual Assignment":
-                self.tabs.setCurrentIndex(i)
-                break
+        self.goto_step("mics")
+        self.mics_page.show_manual()
 
     def on_manual_groups_changed(self, mic_groups: dict[int, list[str]]):
         
@@ -1248,11 +1634,13 @@ class MainWindow(QMainWindow):
         self.status.setText(
             f"Manual mic groups updated: {len(self.assignments)} mic(s) defined."
         )
+        self._mark_plan_current()
         
     def on_manual_resolution_changed(self):
         """
         Called when an actor is moved out of the UNASSIGNED timeline row.
         """
+        self._schedule_record()
 
         if hasattr(self, "timeline_view"):
             unresolved = self.timeline_view.unresolved_scene_count()
@@ -1340,8 +1728,8 @@ class MainWindow(QMainWindow):
         if hasattr(self, "manual_tab"):
             self.manual_tab.rebuild_all()
 
-        if hasattr(self, "grouping_editor"):
-            self.grouping_editor.refresh()
+        if hasattr(self, "cast_page"):
+            self.cast_page.refresh()
 
 
     def activate_loaded_mic_plan(self):
@@ -1504,9 +1892,9 @@ class MainWindow(QMainWindow):
 
             if clicked in scene_buttons:
 
-                self.tabs.setCurrentWidget(self.scenes_editor)
+                self.goto_step("show")
 
-                self.scenes_editor.select_scene_by_index(
+                self.show_page.select_scene_by_index(
                     scene_buttons[clicked]
                 )
 

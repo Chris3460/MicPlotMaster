@@ -1,274 +1,986 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mic Plot Master 2.0 — User Guide</title>
-
-  <style>
-    :root{
-      --ink:#111;
-      --muted:#555;
-      --border:#d0d0d0;
-      --bg:#fff;
-      --accent:#1f6feb;
-      --warn:#b42318;
-      --good:#1a7f37;
-      --note:#f7f7f8;
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mic Plot Master &mdash; User Guide</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1d2430; --muted: #5b6575; --line: #dde2ea;
+    --card: #f6f8fb; --accent: #1f6feb; --accent-soft: #e8f0fe;
+    --tip: #e7f6ec; --tip-line: #2e7d32; --note: #e8f0fe; --note-line: #1f6feb;
+    --warn: #fff4e0; --warn-line: #c77700; --code: #eef1f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181f; --fg: #e6e9ef; --muted: #9aa5b5; --line: #2c3442;
+      --card: #1b212b; --accent: #6aa5ff; --accent-soft: #1d2a42;
+      --tip: #163223; --tip-line: #5fbf7a; --note: #1d2a42; --note-line: #6aa5ff;
+      --warn: #3a2b12; --warn-line: #f0a640; --code: #232b38;
     }
-
-    html, body {
-      background: var(--bg);
-      color: var(--ink);
-      margin: 0;
-      padding: 0;
-      font-family: Arial, Helvetica, sans-serif;
-      line-height: 1.45;
-    }
-
-    .page {
-      max-width: 980px;
-      margin: 0 auto;
-      padding: 44px 56px;
-    }
-
-    h1 { font-size: 30px; margin-bottom: 6px; }
-    h2 { font-size: 22px; margin-top: 32px; border-top: 1px solid var(--border); padding-top: 14px; }
-    h3 { font-size: 16px; margin-top: 18px; }
-
-    p { margin: 10px 0; }
-    ul, ol { margin-left: 24px; }
-    li { margin: 6px 0; }
-
-    a { color: var(--accent); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-
-    .subtitle { color: var(--muted); }
-
-    .toc {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin: 18px 0;
-    }
-
-    .note {
-      background: var(--note);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
-      margin: 14px 0;
-    }
-    .note.good { border-left: 5px solid var(--good); }
-    .note.warn { border-left: 5px solid var(--warn); }
-
-    .backtotop {
-      margin-top: 10px;
-      font-size: 12px;
-    }
-
-    .figure {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      margin: 18px 0;
-    }
-
-    @media print {
-      .page { padding: 0.75in; }
-      a { color: black; text-decoration: none; }
-    }
-  </style>
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+  .layout { display: flex; max-width: 1240px; margin: 0 auto; }
+  nav.toc { position: sticky; top: 0; align-self: flex-start; width: 280px; height: 100vh;
+            overflow-y: auto; padding: 24px 16px 24px 24px; border-right: 1px solid var(--line);
+            font-size: 14px; flex-shrink: 0; }
+  nav.toc .brand { font-weight: 700; font-size: 16px; margin-bottom: 12px; }
+  nav.toc ol, nav.toc ul { list-style: none; margin: 0; padding: 0; }
+  nav.toc > ol > li { margin: 6px 0; }
+  nav.toc ul { padding-left: 14px; border-left: 1px solid var(--line); margin: 2px 0 6px 4px; }
+  nav.toc a { color: var(--fg); text-decoration: none; display: block; padding: 2px 6px; border-radius: 4px; }
+  nav.toc a:hover { background: var(--accent-soft); color: var(--accent); }
+  nav.toc .sub a { color: var(--muted); font-size: 13px; }
+  main { padding: 32px 40px 80px; max-width: 920px; min-width: 0; }
+  h1 { font-size: 2.1rem; margin: 0 0 4px; line-height: 1.2; }
+  h2 { font-size: 1.6rem; margin: 56px 0 12px; padding-top: 24px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.2rem; margin: 32px 0 8px; }
+  h4 { font-size: 1rem; margin: 20px 0 4px; }
+  p, li { max-width: 72ch; }
+  .lead { font-size: 1.15rem; color: var(--muted); margin-top: 0; }
+  a { color: var(--accent); }
+  code, kbd, .ui { font-family: Consolas, "Cascadia Mono", monospace; font-size: 0.9em; }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  kbd { background: var(--card); border: 1px solid var(--line); border-bottom-width: 2px;
+        padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+  .ui { font-family: inherit; font-weight: 600; background: var(--accent-soft); color: var(--fg);
+        padding: 0 5px; border-radius: 4px; white-space: nowrap; }
+  .callout { border-left: 4px solid; padding: 10px 16px; border-radius: 0 6px 6px 0; margin: 18px 0; max-width: 78ch; }
+  .callout > :first-child { margin-top: 0; } .callout > :last-child { margin-bottom: 0; }
+  .tip  { background: var(--tip);  border-color: var(--tip-line); }
+  .note { background: var(--note); border-color: var(--note-line); }
+  .warn { background: var(--warn); border-color: var(--warn-line); }
+  .callout .label { font-weight: 700; display: block; margin-bottom: 2px; }
+  .flow { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; padding: 0; list-style: none; }
+  .flow li { flex: 1 1 190px; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+             padding: 14px 16px; margin: 0; max-width: none; }
+  .flow .n { display: inline-block; width: 26px; height: 26px; line-height: 26px; text-align: center;
+             border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; margin-bottom: 6px; }
+  .flow b { display: block; font-size: 1.05rem; }
+  .flow span { color: var(--muted); font-size: 0.92rem; }
+  table { border-collapse: collapse; margin: 16px 0; width: 100%; max-width: 860px; font-size: 0.95rem; }
+  th, td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--card); }
+  figure.shot { margin: 22px 0; }
+  figure.shot img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px;
+                    box-shadow: 0 2px 10px rgba(0,0,0,.12); display: block; }
+  figure.shot img.small { max-width: 480px; }
+  figure.shot figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 6px; }
+  .missing { border: 2px dashed var(--warn-line); background: var(--warn); border-radius: 8px; padding: 14px 18px; }
+  .missing strong { display: block; }
+  .missing code { background: transparent; font-weight: 700; }
+  .missing span { display: block; margin-top: 4px; font-size: 0.9rem; color: var(--muted); }
+  details { margin: 10px 0; }
+  details > summary { cursor: pointer; font-weight: 600; }
+  dl.faq dt { font-weight: 700; margin-top: 18px; }
+  dl.faq dd { margin: 4px 0 0 0; }
+  .toplink { font-size: 0.85rem; float: right; font-weight: 400; }
+  footer { margin-top: 64px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+  @media (max-width: 980px) {
+    .layout { display: block; }
+    nav.toc { position: static; width: auto; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    main { padding: 24px 20px 60px; }
+  }
+  @media print {
+    nav.toc { display: none; } main { max-width: none; padding: 0; }
+    h2 { page-break-before: always; border-top: 0; } h2:first-of-type { page-break-before: avoid; }
+    figure.shot, .callout, table { page-break-inside: avoid; }
+  }
+</style>
 </head>
-
 <body>
-<div class="page" id="top">
+<div class="layout">
 
-<h1>Mic Plot Master 2.0 — User Guide</h1>
-<p class="subtitle">
-A practical guide to building, reviewing, and sharing wireless microphone assignments for theatre productions.
-</p>
+<nav class="toc" aria-label="Contents">
+  <div class="brand">Mic Plot Master<br><span style="font-weight:400;color:var(--muted)">User Guide</span></div>
+  <ol>
+    <li><a href="#welcome">1. Welcome</a></li>
+    <li><a href="#ideas">2. Key ideas</a></li>
+    <li><a href="#quickstart">3. Quick start</a></li>
+    <li><a href="#tour">4. Finding your way around</a></li>
+    <li><a href="#show">5. Step 1: Show</a>
+      <ul class="sub">
+        <li><a href="#show-scenes">Scenes</a></li>
+        <li><a href="#show-characters">Characters in a scene</a></li>
+        <li><a href="#show-casting">Casting from here</a></li>
+        <li><a href="#show-dcas">DCAs</a></li>
+      </ul></li>
+    <li><a href="#cast">6. Step 2: Cast</a>
+      <ul class="sub">
+        <li><a href="#cast-table">The casting table</a></li>
+        <li><a href="#cast-actors">Actors</a></li>
+        <li><a href="#cast-groups">Casting groups</a></li>
+      </ul></li>
+    <li><a href="#mics">7. Step 3: Microphones</a>
+      <ul class="sub">
+        <li><a href="#mics-settings">Settings</a></li>
+        <li><a href="#mics-chart">Mic demand chart</a></li>
+        <li><a href="#mics-auto">Auto-assign</a></li>
+        <li><a href="#mics-trouble">When there is no plan</a></li>
+        <li><a href="#mics-manual">Manual mode</a></li>
+        <li><a href="#mics-stale">Out-of-date plans</a></li>
+      </ul></li>
+    <li><a href="#review">8. Step 4: Review &amp; Export</a>
+      <ul class="sub">
+        <li><a href="#review-timeline">Timeline</a></li>
+        <li><a href="#review-final">Final Output Preview</a></li>
+        <li><a href="#review-excel">The Excel workbook</a></li>
+      </ul></li>
+    <li><a href="#spreadsheets">9. Working with spreadsheets</a></li>
+    <li><a href="#saving">10. Saving, undo &amp; recovery</a></li>
+    <li><a href="#recipes">11. Common tasks</a></li>
+    <li><a href="#faq">12. Troubleshooting &amp; FAQ</a></li>
+    <li><a href="#reference">13. Quick reference</a></li>
+    <li><a href="#glossary">14. Glossary</a></li>
+  </ol>
+</nav>
 
-<div class="note good">
-<strong>Tip:</strong> This guide works offline and prints cleanly using your browser’s “Print → Save as PDF”.
-Disable browser headers and footers for best results.
-</div>
+<main>
 
-<div class="toc">
-<strong>Contents</strong>
+<h1>Mic Plot Master</h1>
+<p class="lead">Plan who wears which microphone, scene by scene, for a live theater show.</p>
+
+<!-- ============================================================ -->
+<h2 id="welcome">1. Welcome</h2>
+
+<p>Mic Plot Master builds a <b>mic plot</b> for a show: a plan that says which actor is on which
+microphone in every scene, which actors can safely <b>share</b> a mic, and how everything is numbered
+for the mic rack and the console.</p>
+
+<p>You describe the show, and the program does the hard part:</p>
 <ul>
-  <li><a href="#quickstart">1. Quick Start Workflow</a></li>
-  <li><a href="#projects">2. Projects (.mpm2)</a></li>
-  <li><a href="#scenes">3. Scenes Tab</a></li>
-  <li><a href="#cast">4. Cast Tab</a></li>
-  <li><a href="#grouping">5. Grouping Tab</a></li>
-  <li><a href="#constraints">6. Available Microphones & Max Shares</a></li>
-  <li><a href="#manual">7. Manual Microphone Assignment</a></li>
-  <li><a href="#auto">8. Automatic Microphone Assignment</a></li>
-  <li><a href="#timeline">9. Timeline & Risk Indicators</a></li>
-  <li><a href="#final">10. Final Output Preview</a></li>
-  <li><a href="#excel">11. Excel Workbook Exports</a></li>
-  <li><a href="#support">12. Support & Optional Donation</a></li>
+  <li>You create <b>scenes</b> (as many as you like, named however you like) and say which <b>characters</b> are in each one.</li>
+  <li>You <b>cast</b> actors in those characters.</li>
+  <li>You say how many microphones you have, and how many actors may share one.</li>
+  <li>Mic Plot Master works out who can share a mic without ever being on stage together, flags any
+      risky hand-offs between back-to-back scenes, and builds the plot. Or you build the plot yourself, by hand.</li>
+  <li>You review it on a timeline and export an Excel workbook.</li>
 </ul>
-</div>
 
-<div class="figure">
-  <img src="MPM2_Layout.png" alt="Mic Plot Master main interface" style="width:100%; height:auto;">
-</div>
+<h3>The four steps</h3>
+<p>The list down the left side of the window is the whole workflow. Work through it from top to bottom.
+You can come back to any step at any time.</p>
 
-<h2 id="quickstart">1. Quick Start Workflow</h2>
-<ol>
-  <li>Create scenes and characters using the <strong>Scenes</strong> tab.</li>
-  <li>Assign actors to characters in the <strong>Cast</strong> tab.</li>
-  <li>Set <strong>Available Microphones</strong> and <strong>Max Shares Per Mic</strong>.</li>
-  <li>Use <strong>Auto‑Assign</strong> or <strong>Manual Assign</strong>.</li>
-  <li>Review warnings in Mic Assignments, Explanation, and Timeline.</li>
-  <li>Adjust per‑scene if needed in the Timeline.</li>
-  <li>Export final outputs for the booth and backstage.</li>
+<ol class="flow">
+  <li><span class="n">1</span><b>Show</b><span>Scenes, who is in them, and DCA groups for songs.</span></li>
+  <li><span class="n">2</span><b>Cast</b><span>Which actor plays which character, and optional casting groups.</span></li>
+  <li><span class="n">3</span><b>Microphones</b><span>How many mics, then auto-assign or assign by hand.</span></li>
+  <li><span class="n">4</span><b>Review &amp; Export</b><span>Timeline, final numbering, and the Excel workbook.</span></li>
 </ol>
-<div class="backtotop"><a href="#top">Back to contents</a></div>
 
-<h2 id="projects">2. Projects (.mpm2)</h2>
-<p>
-Projects store scenes, casting, microphone plans, grouping rules, and timeline overrides.
-</p>
+<div class="callout note"><span class="label">Good to know</span>
+Everything you do can be undone with <kbd>Ctrl</kbd>+<kbd>Z</kbd>, so feel free to experiment.</div>
+
+<!-- ============================================================ -->
+<h2 id="ideas">2. Key ideas</h2>
+
+<p>A few terms come up everywhere. This section is short; the <a href="#glossary">glossary</a> at the end has more.</p>
+
+<table>
+  <tr><th style="width:170px">Term</th><th>What it means here</th></tr>
+  <tr><td><b>Scene</b></td><td>Any section of the show you want to plan around: a scene, a song, a reprise, the intermission.
+      You choose the names. Scenes are kept in <b>page order</b>, so give each one a start and end page.</td></tr>
+  <tr><td><b>Character</b></td><td>A role in the show. A character can be in many scenes.</td></tr>
+  <tr><td><b>Actor</b></td><td>A person. One actor can play several characters. <b>Microphones belong to actors, not characters</b>:
+      if one actor plays two roles, they wear one mic.</td></tr>
+  <tr><td><b>Mic user</b></td><td>An actor who is on stage in at least one scene, and so needs a mic.</td></tr>
+  <tr><td><b>UNCAST</b></td><td>A character who is in a scene but has no actor yet. The program still reserves a mic for
+      them, labelled <code>UNCAST: Name</code>, so nobody gets forgotten.</td></tr>
+  <tr><td><b>Sharing</b></td><td>Two or more actors using the same mic at different times. Actors can only share if they are
+      <b>never in the same scene</b>. <b>Max sharers per mic</b> is how many you allow.</td></tr>
+  <tr><td><b>Adjacent-scene swap</b></td><td>A mic changing hands between two <i>back-to-back</i> scenes. It is possible, but tight,
+      so the program avoids it and warns you when it can't.</td></tr>
+  <tr><td><b>DCA</b></td><td>A group of actors you fade together on the console, set up per scene (usually songs).
+      Each actor in a scene can be in one DCA.</td></tr>
+  <tr><td><b>Casting group</b></td><td>A label like <i>Leads</i> or <i>Ensemble</i> that controls how mics are <b>numbered</b> in the final output.
+      It never changes who is on which mic.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="quickstart">3. Quick start</h2>
+
+<p>The shortest path from nothing to a finished plot:</p>
+<ol>
+  <li><b>Show</b> step &rarr; click <span class="ui">Add Scene</span>. Type a name and the page range. Repeat for each scene.</li>
+  <li>With a scene selected, click <span class="ui">Add / remove characters&hellip;</span>, tick the characters who are in it, and type
+      new names to create characters as you go.</li>
+  <li>Still on the Show step, pick the actor for each character in the <span class="ui">Actor</span> column.
+      (Or do all the casting at once on the Cast step.)</li>
+  <li><b>Microphones</b> step &rarr; set <span class="ui">Available microphones</span> and <span class="ui">Max sharers per mic</span>.</li>
+  <li>Click <span class="ui">Auto-Assign Microphones</span>.</li>
+  <li><b>Review &amp; Export</b> step &rarr; check the Timeline, then open <span class="ui">Final Output Preview</span> and click
+      <span class="ui">Export Excel Workbook&hellip;</span></li>
+  <li><b>File &rarr; Save</b> to keep your work.</li>
+</ol>
+
+<div class="callout tip"><span class="label">Tip</span>
+Already have the show in a spreadsheet? Skip steps 1 to 3 and use <b>File &rarr; Import Scenes&hellip;</b> and
+<b>File &rarr; Import Cast List&hellip;</b>. See <a href="#spreadsheets">Working with spreadsheets</a>.</div>
+
+<!-- ============================================================ -->
+<h2 id="tour">4. Finding your way around</h2>
+
+<figure class="shot" data-file="01-window-overview.png" data-priority="essential"
+        data-note="The whole program window with a real show loaded, on the Show step. Take it at a normal, un-maximized size (about 1400 x 850) so the text is readable.">
+  <img src="images/01-window-overview.png" alt="The Mic Plot Master window">
+  <figcaption>The main window: workflow steps on the left, the current step on the right, a status bar along the bottom.</figcaption>
+</figure>
+
+<h3>The step list (left side)</h3>
+<p>Click a step to go there, or press <kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>4</kbd>.
+Small marks beside each step tell you where things stand:</p>
 <ul>
-  <li><strong>File → New Project</strong></li>
-  <li><strong>File → Open Project</strong></li>
-  <li><strong>File → Save / Save As</strong></li>
+  <li><b>&#10003;</b> &mdash; this step looks complete.</li>
+  <li><b>&#9888; with a number</b> beside <i>Cast</i> &mdash; that many characters are in scenes but have no actor yet.</li>
+  <li><b>&#9888;</b> beside <i>Microphones</i> &mdash; your mic plan is <a href="#mics-stale">out of date</a>.</li>
 </ul>
-<div class="note warn">
-Importing scenes or cast via CSV clears any existing microphone plan to prevent mistakes.
+<p>Hover over a step to see what its mark means.</p>
+
+<figure class="shot" data-file="02-sidebar.png" data-priority="essential"
+        data-note="Crop of just the left sidebar. Make sure it shows a checkmark, a warning badge with a number on Cast, and the Undo and Redo buttons at the bottom.">
+  <img src="images/02-sidebar.png" alt="The step list with status marks" class="small">
+  <figcaption>The step list, with status marks and the Undo / Redo buttons at the bottom.</figcaption>
+</figure>
+
+<h3>Undo, Redo and the title bar</h3>
+<p>The <span class="ui">Undo</span> and <span class="ui">Redo</span> buttons at the bottom of the step list (and the <b>Edit</b> menu)
+step backward and forward through your changes. Hover over one to see what it will undo, for example
+<i>Undo casting change</i>. Auto-Assign counts as <b>one</b> step, so a single undo takes it back.</p>
+<p>The window title shows your project name. An <b>asterisk (*)</b> after the name means you have changes that haven't been saved.</p>
+
+<figure class="shot" data-file="03-title-unsaved.png" data-priority="optional"
+        data-note="Crop of the title bar with a saved project name followed by an asterisk (make a small change first so it appears).">
+  <img src="images/03-title-unsaved.png" alt="Title bar with an asterisk" class="small">
+  <figcaption>An asterisk in the title means unsaved changes.</figcaption>
+</figure>
+
+<h3>The status bar</h3>
+<p>The bar along the bottom shows messages about what the program just did on the left, and a running count of
+<b>scenes, characters, actors and mics</b> on the right.</p>
+
+<!-- ============================================================ -->
+<h2 id="show">5. Step 1: Show</h2>
+
+<p>This is where you describe the show: its scenes, who is in each scene, and (for songs) DCA groups.
+The left column is the <b>scene list</b>. The right side shows whichever scene you pick.</p>
+
+<figure class="shot" data-file="04-show-step.png" data-priority="essential"
+        data-note="Show step with a SONG scene selected, so the Character / Actor / DCA table is filled in and the DCAs box at the bottom lists two or three DCAs with counts.">
+  <img src="images/04-show-step.png" alt="The Show step">
+  <figcaption>The Show step with a song scene selected.</figcaption>
+</figure>
+
+<h3 id="show-scenes">Scenes</h3>
+
+<h4>Adding, naming and deleting</h4>
+<ul>
+  <li><span class="ui">Add Scene</span> creates a new scene and puts the cursor in its name box.</li>
+  <li>Type the <b>name</b>, and the <b>start and end page</b> in the Pages boxes (use the same number for a one-page scene).</li>
+  <li><span class="ui">Delete Scene</span> removes the selected scene after asking you to confirm.</li>
+</ul>
+
+<div class="callout warn"><span class="label">Scenes follow page order</span>
+Scenes are always sorted by their page numbers. To <b>move</b> a scene, change its pages. If every scene has page 0, they stay in the order you added them.
+Back-to-back scenes matter for mic planning, so keep the order true to the show.</div>
+
+<h4>Finding scenes in a long show</h4>
+<p>Type in <span class="ui">Search scenes&hellip;</span> to filter by name or page. The drop-down under it narrows the list to
+<i>With DCAs</i>, <i>With uncast characters</i>, or <i>Empty / intermissions</i>.
+Next to each scene name you may see:</p>
+<ul>
+  <li><b>&#9834;</b> &mdash; the scene has DCAs.</li>
+  <li><b>&#9888;</b> &mdash; someone in the scene isn't cast yet.</li>
+  <li>Grey text &mdash; the scene has nobody in it (such as an intermission).</li>
+</ul>
+
+<figure class="shot" data-file="05-scene-list.png" data-priority="essential"
+        data-note="Crop of the scene list with the filter drop-down OPEN, and a mix of scenes showing the music-note and warning marks plus one grey intermission.">
+  <img src="images/05-scene-list.png" alt="The scene list" class="small">
+  <figcaption>The scene list with its filter. Marks show DCAs and uncast characters.</figcaption>
+</figure>
+
+<h3 id="show-characters">Characters in a scene</h3>
+
+<h4>Adding and removing</h4>
+<p>Click <span class="ui">Add / remove characters&hellip;</span>. A list of every character in the show appears with a checkbox beside each:</p>
+<ul>
+  <li><b>Tick</b> the characters who are in this scene, and <b>untick</b> anyone who isn't.</li>
+  <li>Use the filter box to find someone quickly.</li>
+  <li>To create a brand-new character, type the name at the bottom and click <span class="ui">Create &amp; tick</span>.</li>
+  <li>If a character is already cast, their actor's name appears beside them.</li>
+</ul>
+
+<figure class="shot" data-file="06-add-remove-characters.png" data-priority="essential"
+        data-note="The 'Characters in &lt;scene&gt;' dialog open, with some ticked, a few showing '- Actor', and the 'Create a new character' box at the bottom.">
+  <img src="images/06-add-remove-characters.png" alt="The add or remove characters dialog" class="small">
+  <figcaption>Ticking characters into a scene.</figcaption>
+</figure>
+
+<h4>Other ways to change who is in a scene</h4>
+<ul>
+  <li><b>Remove selected</b> &mdash; click a character's name in the table (<kbd>Ctrl</kbd>+click or <kbd>Shift</kbd>+click to pick several), then click this button.</li>
+  <li><b>Copy from previous scene</b> &rarr; <i>Characters</i> &mdash; copies the character list of the scene above. Handy for scenes that run on from each other.</li>
+  <li><b>Right-click</b> a character for <i>Remove from this scene</i>, <i>Rename character&hellip;</i> or <i>Delete character from whole show&hellip;</i></li>
+</ul>
+
+<h4>Order within the scene</h4>
+<p>The <span class="ui">Sort</span> box above the table orders the characters alphabetically or by when they were added.
+Choose <b>Custom</b> to put them in any order you like with <span class="ui">Move up</span> / <span class="ui">Move down</span>.</p>
+
+<h3 id="show-casting">Casting from here</h3>
+<p>Every row has an <span class="ui">Actor</span> drop-down. Pick an existing actor, or <b>type a new name</b> and press <kbd>Enter</kbd> to create one.
+Casting here is the same as casting on the Cast step; they share the same information.</p>
+<p>A character with no actor shows in <b style="color:#c0392b">red</b>. That's the program telling you the mic plan will include an
+<code>UNCAST</code> placeholder for them.</p>
+
+<figure class="shot" data-file="07-inline-casting.png" data-priority="optional"
+        data-note="Crop of the table with an Actor drop-down open showing the list of actors, and one character in RED (uncast) in the same table.">
+  <img src="images/07-inline-casting.png" alt="Casting from the Show step" class="small">
+  <figcaption>Choosing an actor in the Show table. The red character still needs casting.</figcaption>
+</figure>
+
+<h3 id="show-dcas">DCAs</h3>
+
+<p>DCAs let you group actors for fading on the console. They are set up <b>per scene</b>, and are usually used for songs.
+Leave a scene without DCAs and nothing is asked of you.</p>
+
+<h4>Step by step</h4>
+<ol>
+  <li>Select the scene. In the <b>DCAs in this scene</b> box, click <span class="ui">Add DCA&hellip;</span> and name it (for example <i>Cowboy Fish</i>). Add as many as you need.</li>
+  <li>In the table, use each row's <span class="ui">DCA</span> drop-down to give that actor a DCA.</li>
+  <li>The numbers in the DCA list, such as <i>Girl Fish (3)</i>, show how many actors are in each.</li>
+</ol>
+<p>Use <span class="ui">Rename&hellip;</span> and <span class="ui">Delete</span> to change a DCA later. Deleting a DCA clears it from everyone who had it.</p>
+
+<figure class="shot" data-file="08-dca-box.png" data-priority="essential"
+        data-note="Crop of the bottom of the Show step: the 'DCAs in this scene' box with three DCAs listed with counts, and the Add DCA / Rename / Delete / Copy to scenes buttons.">
+  <img src="images/08-dca-box.png" alt="The DCA box" class="small">
+  <figcaption>The DCA box: names on the left, buttons on the right.</figcaption>
+</figure>
+
+<div class="callout note"><span class="label">DCAs belong to actors</span>
+If one actor plays two characters in the same scene, they get <b>one</b> DCA for both rows, and changing one row changes the other.
+A character can only be given a DCA once they are cast.</div>
+
+<h4>Giving a DCA to several characters at once</h4>
+<ol>
+  <li>Click a character's name, then <kbd>Ctrl</kbd>+click more names (or click one and <kbd>Shift</kbd>+click another to select the range between).</li>
+  <li>Click <span class="ui">Set DCA for selected (N)</span> and choose the DCA. <i>Clear DCA</i> in the same menu removes it.</li>
+  <li>You can also right-click inside your selection for the same menu.</li>
+</ol>
+
+<figure class="shot" data-file="09-dca-multiselect.png" data-priority="essential"
+        data-note="Several character rows highlighted, with the 'Set DCA for selected (N)' menu open listing the scene's DCAs plus 'Clear DCA'.">
+  <img src="images/09-dca-multiselect.png" alt="Setting a DCA for selected characters">
+  <figcaption>Select several rows, then choose a DCA for all of them.</figcaption>
+</figure>
+
+<h4>Finding who still needs a DCA</h4>
+<p>Click <span class="ui">Select without a DCA (N)</span>. It highlights everyone who is cast but has no DCA yet; the number shows how many are left.
+Then use <i>Set DCA for selected</i> to finish them. When the count reaches 0, everyone is done.
+Characters who aren't cast yet are skipped, because they can't take a DCA.</p>
+
+<figure class="shot" data-file="10-select-without-dca.png" data-priority="optional"
+        data-note="Crop of the button row under the table showing 'Select without a DCA (N)' with a number, next to 'Set DCA for selected'.">
+  <img src="images/10-select-without-dca.png" alt="The select without a DCA button" class="small">
+  <figcaption>The number on the button counts down as you assign DCAs.</figcaption>
+</figure>
+
+<h4>Reusing DCAs in another scene</h4>
+<ul>
+  <li><b>Copy from previous scene &rarr; DCAs</b> copies the DCA names and assignments from the scene directly above.</li>
+  <li><span class="ui">Copy to scenes&hellip;</span> (in the DCA box) copies <i>this</i> scene's DCAs to as many other scenes as you like:
+      for example a reprise, or a number that repeats.</li>
+</ul>
+<p>In the Copy to scenes window, tick the target scenes (the filter box helps: type <i>reprise</i> and click <span class="ui">Tick all shown</span>),
+choose your options, and click <span class="ui">Copy</span>:</p>
+<ul>
+  <li><b>Also copy each actor's DCA</b> &mdash; assignments are copied only for actors who are in the target scene, since a reprise often has a different cast.</li>
+  <li><b>Skip scenes that already have DCAs</b> &mdash; on by default, so nothing you've set up gets overwritten.</li>
+</ul>
+<p>Afterwards you get a summary of each scene, including who in it still has no DCA.</p>
+
+<figure class="shot" data-file="11-copy-dcas-dialog.png" data-priority="optional"
+        data-note="The 'Copy DCAs from ...' dialog with a few scenes ticked (one marked 'has DCAs'), both option checkboxes visible, and the summary line at the bottom.">
+  <img src="images/11-copy-dcas-dialog.png" alt="The Copy DCAs dialog" class="small">
+  <figcaption>Copying one scene's DCAs to several others.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="cast">6. Step 2: Cast</h2>
+
+<p>The Cast step shows the whole show's casting in one place: every character, who plays them, and (optionally) their casting group.</p>
+
+<figure class="shot" data-file="12-cast-step.png" data-priority="essential"
+        data-note="Cast step with 'Group casting' set to By actor (so the Group column is visible), a few groups filled in, at least one RED uncast character, and the actor list on the left.">
+  <img src="images/12-cast-step.png" alt="The Cast step">
+  <figcaption>The Cast step.</figcaption>
+</figure>
+
+<h3 id="cast-table">The casting table</h3>
+<table>
+  <tr><th style="width:130px">Column</th><th>What it is</th></tr>
+  <tr><td>Character</td><td>Every character in the show. Red means not cast.</td></tr>
+  <tr><td>Actor</td><td>Pick from the list, or type a new name and press <kbd>Enter</kbd>.</td></tr>
+  <tr><td>Group</td><td>The casting group (only shown when grouping is on).</td></tr>
+  <tr><td>Scenes</td><td>How many scenes the character is in. A <b>0</b> means they aren't in any scene yet.</td></tr>
+</table>
+<ul>
+  <li><b>Filter</b> by typing a character or actor name. Tick <span class="ui">Uncast only</span> to see just the characters still needing an actor.</li>
+  <li>The line at the top right summarizes the show, for example <i>40 characters, 38 cast, 2 uncast</i>.</li>
+  <li><span class="ui">Sort characters</span> orders the table. Choose <b>Custom</b> and use <span class="ui">Move up</span> / <span class="ui">Move down</span> to set your own order.</li>
+  <li><span class="ui">Add character&hellip;</span>, <span class="ui">Rename&hellip;</span> and <span class="ui">Delete</span> work on the character whose name you've clicked.
+      Deleting a character removes them from every scene.</li>
+</ul>
+
+<h3 id="cast-actors">Actors</h3>
+<p>The list on the left holds every actor, with the number of roles they play in brackets.</p>
+<ul>
+  <li><span class="ui">Add actor&hellip;</span> creates an actor before they're cast.</li>
+  <li><span class="ui">Rename&hellip;</span> changes the name <b>everywhere</b>: casting, groups, DCAs and an existing mic plan all follow.</li>
+  <li><span class="ui">Delete</span> removes an actor and un-casts their characters (it lists them first so you can see what will happen).</li>
+  <li>Click an actor, or a character in the table, and the <b>Details</b> panel shows who they play, how many scenes they're in, and the first few scenes.</li>
+</ul>
+
+<figure class="shot" data-file="13-actor-details.png" data-priority="optional"
+        data-note="Crop of the left side of the Cast step with an actor selected, so the Details panel shows 'Plays: ...' and the scene count.">
+  <img src="images/13-actor-details.png" alt="The actor details panel" class="small">
+  <figcaption>Selecting an actor shows where they appear.</figcaption>
+</figure>
+
+<h3 id="cast-groups">Casting groups</h3>
+<p>Groups only affect how mics are <b>numbered</b> in the final output, so that, for example, your leads get the lowest mic numbers.
+They never change who is on which mic. Use <span class="ui">Group casting</span> to choose how groups work:</p>
+<table>
+  <tr><th style="width:150px">Setting</th><th>What happens</th></tr>
+  <tr><td>No grouping</td><td>No groups. Mics are numbered by how much each actor is on stage.</td></tr>
+  <tr><td>By actor</td><td>Each <b>actor</b> belongs to a group. All their characters follow.</td></tr>
+  <tr><td>By character</td><td>Each <b>character</b> has its own group. Use this when one actor plays a lead and an ensemble role, and you want them treated differently.</td></tr>
+</table>
+
+<figure class="shot" data-file="14-grouping-modes.png" data-priority="optional"
+        data-note="Crop of the top of the Cast step with the 'Group casting' drop-down OPEN showing No grouping / By actor / By character, and the 'Add group...' button.">
+  <img src="images/14-grouping-modes.png" alt="Choosing how casting groups work" class="small">
+  <figcaption>Choosing how groups work.</figcaption>
+</figure>
+
+<p><span class="ui">Leads</span> is always available. Click <span class="ui">Add group&hellip;</span> for others, such as <i>Supporting Leads</i> or <i>Ensemble</i>.</p>
+
+<div class="callout note"><span class="label">How groups affect the numbering</span>
+<b>Leads</b> come first. Other groups follow, ordered by how much of the show their mics cover. Anyone <b>ungrouped</b> goes last.
+Inside each group, mics are ordered by how much their main actor is on stage. When actors share a mic, the mic goes with the group of the actor who is on stage most, and Leads always wins.</div>
+
+<!-- ============================================================ -->
+<h2 id="mics">7. Step 3: Microphones</h2>
+
+<p>Here you tell the program what equipment you have, and either let it build the plan (<b>Auto-assign</b>) or build it yourself (<b>Manual</b>).
+Switch between the two with the <span class="ui">Mode</span> buttons at the top.</p>
+
+<figure class="shot" data-file="15-mics-auto.png" data-priority="essential"
+        data-note="Microphones step in Auto-assign mode AFTER a plan has been generated: mic list on the left, explanation text on the right with one mic clicked. Collapse the demand chart panel first so the lists are tall.">
+  <img src="images/15-mics-auto.png" alt="The Microphones step after Auto-Assign">
+  <figcaption>The Microphones step after Auto-Assign: the mic list on the left, the explanation on the right.</figcaption>
+</figure>
+
+<h3 id="mics-settings">Settings</h3>
+<ul>
+  <li><span class="ui">Available microphones</span> &mdash; how many mics you really have. This is treated as a hard fact about your equipment and the program <b>never changes it on its own</b>.</li>
+  <li><span class="ui">Max sharers per mic</span> &mdash; the most actors allowed on one mic over the course of the show. <b>1</b> means no sharing at all.</li>
+</ul>
+
+<h3 id="mics-chart">The mic demand chart</h3>
+<p>Before you assign anything, the <b>Mic demand by scene</b> panel shows whether your plan is even possible.
+Each bar is a scene, and its height is how many people are on stage and need a mic <i>at the same moment</i>.
+The orange dashed line is the number of mics you have.</p>
+
+<figure class="shot" data-file="16-demand-chart.png" data-priority="essential"
+        data-note="The demand panel expanded with a healthy show: blue bars below the orange 'mics available' line and the green 'enough on paper' message above the chart.">
+  <img src="images/16-demand-chart.png" alt="The mic demand chart">
+  <figcaption>Every bar is below the line, so there are enough mics.</figcaption>
+</figure>
+
+<ul>
+  <li><b>Hover</b> a bar to see who is on stage in that scene.</li>
+  <li><b>Click</b> a bar to open that scene on the Show step.</li>
+  <li>Use the arrow on the panel's header to collapse it when you want more room.</li>
+</ul>
+
+<p>The text above the chart gives you the key numbers:</p>
+<ul>
+  <li><b>Busiest scene</b> &mdash; the most mics in use at once. You need <i>at least</i> this many mics, because two people on stage together can never share.</li>
+  <li><b>People who need mics</b> &mdash; the total. That's how many mics you'd need if nobody shared.</li>
+  <li><b>Fewest mics that could possibly work</b> &mdash; a lower limit based on both of the above and your max sharers setting. It is a floor, not a promise: real overlaps may need more.</li>
+</ul>
+
+<figure class="shot" data-file="17-demand-chart-warning.png" data-priority="optional"
+        data-note="Same panel with Available microphones lowered so some bars are RED and the message says 'Not enough mics'.">
+  <img src="images/17-demand-chart-warning.png" alt="The demand chart with too few mics">
+  <figcaption>Red bars are scenes that need more mics than you have.</figcaption>
+</figure>
+
+<div class="callout tip"><span class="label">Try it</span>
+Change <i>Available microphones</i> up and down and watch the line move. It's the quickest way to find out how few mics you can get away with.</div>
+
+<h3 id="mics-auto">Auto-assign</h3>
+<p>Click <span class="ui">Auto-Assign Microphones</span>. The program builds a plan by following these priorities:</p>
+<ol>
+  <li>Give actors <b>their own mic</b> whenever you have enough.</li>
+  <li>Where sharing is needed, pair only actors who are <b>never on stage together</b>.</li>
+  <li>Avoid mic hand-offs between <b>back-to-back scenes</b> and flag any it can't avoid.</li>
+</ol>
+
+<h4>Reading the results</h4>
+<p>The <b>Mic assignments</b> table on the left lists each mic and who uses it. On the right, a text panel explains the plan.
+Click a mic and the panel scrolls to that mic's section. For each mic you'll see either
+<i>Single user on this microphone</i>, or the exact scenes and pages where actors swap, so you can tell the crew precisely when a mic changes hands.
+A <b>Risk Summary</b> at the top counts the risky swaps.</p>
+<p>An <code>UNCAST: Name</code> entry (in red) is a mic reserved for a character who has no actor yet.</p>
+
+<h3 id="mics-trouble">When there is no plan</h3>
+<p>Sometimes the program can't build a plan with the settings you gave it. It tells you why and how to fix it. There are three situations:</p>
+
+<h4>&ldquo;Mic Demand Exceeds Available Microphones&rdquo;</h4>
+<p>One or more scenes have more people on stage than you have mics. The window lists each scene and how far over it is. You can:</p>
+<ul>
+  <li>Click <span class="ui">Increase Mics to N</span> to raise the mic count to the number needed, or</li>
+  <li>Click <span class="ui">Go To: &lt;scene&gt;</span> to jump straight to that scene and cut its cast, then come back.</li>
+</ul>
+
+<figure class="shot" data-file="18-capacity-dialog.png" data-priority="optional"
+        data-note="The 'Mic Demand Exceeds Available Microphones' window with at least one scene listed and the Increase Mics / Go To buttons. To trigger it, set Available microphones below your busiest scene and click Auto-Assign.">
+  <img src="images/18-capacity-dialog.png" alt="The mic demand exceeds available microphones window" class="small">
+  <figcaption>The program points to the scenes that are the problem.</figcaption>
+</figure>
+
+<h4>&ldquo;No feasible mic plan&rdquo;</h4>
+<p>You have enough mics for any single scene, but not enough <i>in total</i> once sharing limits are counted. The window shows your numbers
+(for example <i>24 microphones &times; 2 sharers = 48</i> against the people you need to cover) and what to change:
+raise Max sharers, get more mics, or reduce the cast. A button offers to set Max sharers to the minimum that works and re-run for you.</p>
+
+<figure class="shot" data-file="19-no-feasible-dialog.png" data-priority="optional"
+        data-note="The 'No feasible mic plan' window with the numbers and the 'Set max sharers to N' button. To trigger it, set Available microphones just high enough for the busiest scene but Max sharers to 1 on a big show, then Auto-Assign.">
+  <img src="images/19-no-feasible-dialog.png" alt="The no feasible mic plan window" class="small">
+  <figcaption>The explanation, and a one-click fix.</figcaption>
+</figure>
+
+<h4>&ldquo;Manual timeline resolution required&rdquo;</h4>
+<p>The program placed almost everyone but couldn't fit a few actors on a single mic. It takes you to the Timeline, where those actors
+appear in a red <b>UNASSIGNED</b> row. <a href="#review-timeline">Right-click</a> their scenes to give each one a mic.
+Until that row is empty, the <b>Final Output Preview and Excel export stay unavailable</b>.</p>
+
+<figure class="shot" data-file="20-unassigned-row.png" data-priority="optional"
+        data-note="Review & Export > Timeline showing the red UNASSIGNED row at the bottom with an actor in it. (Easiest to produce by building a tight show where Auto-Assign can't place everyone.)">
+  <img src="images/20-unassigned-row.png" alt="The timeline with an UNASSIGNED row">
+  <figcaption>The red UNASSIGNED row lists actors who still need a mic.</figcaption>
+</figure>
+
+<h3 id="mics-manual">Manual mode</h3>
+<p>Choose <span class="ui">Manual</span> when you want full control, or want to adjust an auto-assigned plan.
+Manual mode starts from the current plan, so a common approach is to run Auto-Assign first and then tweak it by hand.
+(The <i>Auto-Assign</i> button hides in Manual mode so you can't wipe out your work by accident.)</p>
+
+<figure class="shot" data-file="21-manual-mode.png" data-priority="essential"
+        data-note="Microphones step in Manual mode with a few mics filled in: the Mics grid on the left, and Unassigned actors / Who can share a mic / Cannot share with anyone / Hidden actors on the right. Collapse the demand panel first.">
+  <img src="images/21-manual-mode.png" alt="Manual mode">
+  <figcaption>Manual mode: the mic grid on the left, the work queue and reference lists on the right.</figcaption>
+</figure>
+
+<h4>How to build a plan</h4>
+<ol>
+  <li>Look at <b>Unassigned actors</b> (top right). These are the people who still need a mic.</li>
+  <li>In the <b>Mics</b> grid, open the first drop-down on a mic row and pick an actor. They leave the Unassigned list.</li>
+  <li>To share that mic, open the next drop-down on the same row. It only offers actors who can safely share with the first one.</li>
+  <li>Keep going until the Unassigned list is empty.</li>
+</ol>
+
+<div class="callout tip"><span class="label">Tip</span>
+Hover over a name in <b>Unassigned actors</b> to see who they can share a mic with. The <b>Who can share a mic</b> list below it shows every pairing that works,
+and <b>Cannot share with anyone</b> lists actors who overlap with everyone else and need a mic of their own.</div>
+
+<h4>The other lists</h4>
+<ul>
+  <li><b>Hidden actors</b> &mdash; actors you've finished with. In normal (one-mic-per-actor) use, anyone you assign is hidden automatically.</li>
+  <li><span class="ui">Mark Actor Complete</span> &mdash; hides a selected actor from Unassigned. This matters when <i>multi-mic</i> is on, where assigned actors stay in the list.
+      <span class="ui">Undo Complete</span> brings a hidden actor back.</li>
+</ul>
+
+<h4>Options along the top</h4>
+<ul>
+  <li><b>Capacity check</b> (click to expand) &mdash; says whether your mic count is enough (<i>OK</i> in green, <i>tight</i> in amber) and explains the numbers.</li>
+  <li><b>Allow actors on multiple microphones (multi-mic)</b> &mdash; lets one actor be on more than one mic. For example, a quick change between two mics.</li>
+  <li><b>Advanced overrides</b> (click to expand) &mdash; two expert switches that let you pick actors already on another mic, or actors who aren't compatible.
+      They exist for unusual situations and can create a plan with problems in it. The header turns amber and reads <b>ON</b> if either is on, even when collapsed, so you won't forget.</li>
+</ul>
+
+<figure class="shot" data-file="22-manual-advanced.png" data-priority="optional"
+        data-note="Manual mode with BOTH 'Capacity check' and 'Advanced overrides' sections expanded at the top.">
+  <img src="images/22-manual-advanced.png" alt="Manual mode with the capacity check and advanced overrides expanded">
+  <figcaption>The capacity details and advanced overrides, expanded.</figcaption>
+</figure>
+
+<p>Every change you make in Manual mode appears immediately on the Timeline. If you change <i>Max sharers</i> or <i>Available microphones</i> while in Manual mode,
+the grid adds or removes columns and rows to match.</p>
+
+<h3 id="mics-stale">Out-of-date plans</h3>
+<p>Once a plan exists, changing the show underneath it can make the plan wrong. When that happens a yellow banner appears on the
+<b>Microphones</b> and <b>Review &amp; Export</b> steps, and the Microphones step shows a <b>&#9888;</b>. The banner tells you what changed, for example:</p>
+<ul>
+  <li><i>2 new mic users not on any mic</i> &mdash; you added someone to a scene.</li>
+  <li><i>1 no longer need a mic</i> &mdash; someone was removed or recast.</li>
+  <li><i>3 now appear in different scenes</i> &mdash; scenes' casts changed.</li>
+  <li><i>2 pairs of scenes are now back-to-back that weren't</i> &mdash; scenes were moved or removed, which can turn a safe plan into a risky one.</li>
+</ul>
+
+<figure class="shot" data-file="23-out-of-date-banner.png" data-priority="optional"
+        data-note="The yellow 'This mic plan is out of date' banner at the top of the Microphones step. (Generate a plan, then recast a character on the Cast step.)">
+  <img src="images/23-out-of-date-banner.png" alt="The out of date banner">
+  <figcaption>The banner lists what changed since the plan was made.</figcaption>
+</figure>
+
+<p>To clear it: click <span class="ui">Auto-Assign Microphones</span> to rebuild the plan, adjust it in Manual mode, press
+<kbd>Ctrl</kbd>+<kbd>Z</kbd> to undo the change, or click <span class="ui">Keep this plan anyway</span> if the change doesn't matter (for example, a corrected spelling).</p>
+<p>Some edits <b>don't</b> trigger the banner, because they can't invalidate a plan: renaming a scene, editing DCAs, changing groups, or adding a scene.</p>
+
+<!-- ============================================================ -->
+<h2 id="review">8. Step 4: Review &amp; Export</h2>
+
+<p>The buttons at the top switch between the <b>Timeline</b> and the <b>Final Output Preview</b>.</p>
+
+<h3 id="review-timeline">Timeline</h3>
+<p>The Timeline is the whole show on one grid. Each <b>row is a mic</b> and each <b>column is a scene</b>. The name in a cell is who has that mic in that scene.</p>
+
+<figure class="shot" data-file="24-timeline.png" data-priority="essential"
+        data-note="The Timeline with a full plan: the legend row (Start / End / Single segment / Risky adjacent swap) and several scene columns, no actor highlighted.">
+  <img src="images/24-timeline.png" alt="The Timeline">
+  <figcaption>The Timeline. Rows are mics, columns are scenes.</figcaption>
+</figure>
+
+<h4>Colors</h4>
+<table>
+  <tr><th style="width:170px">Color</th><th>Meaning</th></tr>
+  <tr><td><b style="background:#d4edda;color:#222;padding:2px 10px">Green</b></td><td>First scene in a run: the actor <b>starts</b> on this mic.</td></tr>
+  <tr><td>White</td><td>The actor is in the middle of a run on this mic.</td></tr>
+  <tr><td><b style="background:#f8d7da;color:#222;padding:2px 10px">Red</b></td><td>Last scene in a run: the actor <b>ends</b> on this mic (the mic can move on).</td></tr>
+  <tr><td><b style="background:#fff3cd;color:#222;padding:2px 10px">Yellow</b></td><td>A single-scene appearance (start and end together).</td></tr>
+  <tr><td>&#9650; mark</td><td>A <b>risky adjacent swap</b>: the mic changes hands between back-to-back scenes.</td></tr>
+</table>
+<p>Page numbers appear under each scene name, so you can tell the crew exactly where a hand-off happens.</p>
+
+<h4>Following one actor</h4>
+<p>Click any actor's name and every cell where they appear gets a <b>blue frame</b>, while the rest of the grid fades back.
+The line above the grid tells you who it is, which mic or mics they use, and how many scenes they're in.</p>
+<ul>
+  <li>Use the <span class="ui">Highlight actor</span> box to find someone by name (it scrolls to their first scene).</li>
+  <li>Turn it off by clicking the same actor again, clicking an empty cell, pressing <kbd>Esc</kbd>, or clicking <span class="ui">Clear</span>.</li>
+  <li>If a cell has more than one name, the one you click is highlighted.</li>
+</ul>
+
+<figure class="shot" data-file="25-timeline-highlight.png" data-priority="essential"
+        data-note="The Timeline with one actor highlighted (blue frames, everything else faded) and the info line above the grid filled in.">
+  <img src="images/25-timeline-highlight.png" alt="The Timeline with an actor highlighted">
+  <figcaption>One actor followed across the whole show.</figcaption>
+</figure>
+
+<h4>Moving someone to a different mic</h4>
+<p><b>Right-click</b> an actor's cell to open a menu for that actor. You can:</p>
+<ul>
+  <li><b>Move this scene to&hellip;</b> &mdash; put the actor on a different mic for just this scene. Only mics that are free for them are offered.</li>
+  <li><b>Move entire block to&hellip;</b> &mdash; move the whole run of consecutive scenes in one go.</li>
+  <li><b>Clear override</b> &mdash; put it back the way the plan had it.</li>
+  <li>If an actor is on several mics, <b>Select Mic for Scene / Block</b> chooses which of their mics they use when.</li>
+</ul>
+<p>In the red <b>UNASSIGNED</b> row, right-click an actor's scene and choose <i>Assign&hellip; to Mic N</i>.</p>
+
+<figure class="shot" data-file="26-timeline-context-menu.png" data-priority="essential"
+        data-note="Right-click menu open on an actor's cell, showing the actor name submenu expanded with 'Move this scene to...' and 'Move entire block...'.">
+  <img src="images/26-timeline-context-menu.png" alt="The Timeline right-click menu">
+  <figcaption>Right-click an actor's cell to move a scene or a whole block to another mic.</figcaption>
+</figure>
+
+<div class="callout note"><span class="label">Overrides stay with their scene</span>
+These moves are remembered per scene. If you add, delete, or re-order scenes afterwards, each move follows the scene it belongs to.</div>
+
+<h3 id="review-final">Final Output Preview</h3>
+<p>This table is what goes to the crew, with the numbering applied.</p>
+
+<figure class="shot" data-file="27-final-output.png" data-priority="essential"
+        data-note="Review & Export with 'Final Output Preview' selected, showing the table with Final Mic #, Internal Mic #, Actor, Used In Scenes, plus the checkbox and Export Excel Workbook button.">
+  <img src="images/27-final-output.png" alt="The Final Output Preview">
+  <figcaption>The Final Output Preview.</figcaption>
+</figure>
+
+<table>
+  <tr><th style="width:170px">Column</th><th>What it is</th></tr>
+  <tr><td>Final Mic #</td><td>The number on the mic in the final output, after casting groups are applied (leads first).</td></tr>
+  <tr><td>Internal Mic #</td><td>The number the program used while planning. Useful for matching the Microphones step to the output.</td></tr>
+  <tr><td>Actor</td><td>Who is on the mic.</td></tr>
+  <tr><td>Used In Scenes</td><td>The scene ranges where this actor uses the mic.</td></tr>
+</table>
+<p>Tick <span class="ui">Use Manual Assignment mic order for output</span> to skip the group-based renumbering and use your own mic order (Final # = Internal #).
+This is useful if you built the plot by hand in the exact order you want.</p>
+<p>If the Timeline still has an UNASSIGNED row, this table and the export button are unavailable until it is empty.</p>
+
+<h3 id="review-excel">The Excel workbook</h3>
+<p>Click <span class="ui">Export Excel Workbook&hellip;</span> to save a workbook with five sheets:</p>
+<table>
+  <tr><th style="width:130px">Sheet</th><th>What's on it</th></tr>
+  <tr><td>Mic Plot</td><td>The main plot: one row per mic, one column per scene, coloured to show starts, ends and single appearances.</td></tr>
+  <tr><td>Sharing</td><td>Each mic and the actors who share it.</td></tr>
+  <tr><td>Mic List</td><td>Wire number, mic number and actor, in wire order.</td></tr>
+  <tr><td>Scenes</td><td>Each actor with their wire and mic, scene by scene.</td></tr>
+  <tr><td>DCA's</td><td>Each actor's DCA in every scene that has DCAs.</td></tr>
+</table>
+<p><b>Wire numbers</b> follow the mics: if there are N mics, wires 1 to N match the final mic numbers. When actors share a mic, the one who is on stage the most
+(with Leads always winning) gets that wire, and everyone else gets the next wire numbers, busiest first. Every actor ends up with exactly one wire.</p>
+
+<figure class="shot" data-file="28-excel-mic-plot.png" data-priority="optional"
+        data-note="The 'Mic Plot' sheet of an exported workbook opened in Excel (crop to the top-left, showing the coloured cells).">
+  <img src="images/28-excel-mic-plot.png" alt="The Mic Plot sheet in Excel">
+  <figcaption>The Mic Plot sheet of the exported workbook.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="spreadsheets">9. Working with spreadsheets</h2>
+
+<p>If it's easier to set up a show in Excel, or you've got the information in a spreadsheet already, you can move it in and out of Mic Plot Master as <b>CSV files</b>.
+There are two, and each has an Export (to get a template) and an Import:</p>
+
+<table>
+  <tr><th style="width:150px">File</th><th>What's in it</th><th>Export with</th><th>Import with</th></tr>
+  <tr><td><b>Scenes</b></td><td>Scene names and pages across the top, one row per character, and an <b>X</b> in every scene a character is in.</td>
+      <td><span class="ui">Export Scenes&hellip;</span> (Show step)</td><td><b>File &rarr; Import Scenes&hellip;</b></td></tr>
+  <tr><td><b>Cast list</b></td><td>One row per character, with the actor's name next to it.</td>
+      <td><span class="ui">Export Cast List&hellip;</span> (Cast step)</td><td><b>File &rarr; Import Cast List&hellip;</b></td></tr>
+</table>
+
+<div class="callout tip"><span class="label">Start from an export</span>
+The easiest way to get the format right is to <b>export first</b>, fill in the file in Excel, and import that same file back. Actor names must match exactly,
+including spelling and spacing.</div>
+
+<figure class="shot" data-file="29-file-menu.png" data-priority="optional"
+        data-note="The File menu open, showing New Project, Open Project, Save, Save As, Import Scenes and Import Cast List.">
+  <img src="images/29-file-menu.png" alt="The File menu" class="small">
+  <figcaption>The File menu.</figcaption>
+</figure>
+
+<h3>What an import does</h3>
+<div class="callout warn"><span class="label">Imports replace, they don't merge</span>
+<b>Import Scenes</b> replaces <b>all</b> scenes and characters with the ones in the file. <b>Import Cast List</b> replaces the casting and the list of actors.
+If your project already has content, the program asks first and explains exactly what will happen. Both can be undone with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</div>
+
+<ul>
+  <li><b>Scenes import:</b> casting is kept for characters whose names match; DCAs are kept for scenes whose <b>names</b> match (so if you renamed a scene in the spreadsheet,
+      its DCAs can't be matched and the program tells you which scenes lost theirs). The mic plan is cleared.</li>
+  <li><b>Cast list import:</b> characters in the file that aren't in the show are added; groups and DCA entries for actors who are no longer in the show are removed. The mic plan is cleared.</li>
+  <li>If a file has a problem, you get a plain message such as <i>The scenes file must have at least 3 rows</i>, and nothing changes.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="saving">10. Saving, undo &amp; recovery</h2>
+
+<h3>Saving</h3>
+<p>Use <b>File &rarr; Save</b> (or <b>Save As&hellip;</b> to pick a new name). Projects are saved as <code>.mpm2</code> files.
+Your mic plan, DCAs, groups and overrides are all stored inside, so everything comes back exactly as you left it.</p>
+<p>When you choose <b>New Project</b>, <b>Open Project</b>, or close the window with unsaved changes, the program asks whether to <b>Save</b>, <b>Discard</b> or <b>Cancel</b>.
+If you choose Save and then cancel the Save As window, nothing is lost: the program simply stays open.</p>
+
+<figure class="shot" data-file="30-save-prompt.png" data-priority="optional"
+        data-note="The 'Unsaved changes' prompt with Save / Discard / Cancel (make a change, then choose File > New Project).">
+  <img src="images/30-save-prompt.png" alt="The unsaved changes prompt" class="small">
+  <figcaption>The program asks before throwing work away.</figcaption>
+</figure>
+
+<h3>Undo and redo</h3>
+<p><kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the last change and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> (or <kbd>Ctrl</kbd>+<kbd>Y</kbd>) redoes it. The last <b>100 changes</b> are remembered.</p>
+<ul>
+  <li>Everything in the project can be undone: scenes, casting, DCAs, groups, the mic plan, and imports.</li>
+  <li>One action is one step: Auto-Assign, applying a DCA to many rows, or an import each undo in a single click.</li>
+  <li>If you make a new change after undoing, the "redo" steps are discarded.</li>
+  <li>New Project and Open Project start a fresh history. You can't undo back into a different file.</li>
+  <li>While you are typing in a text box, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes your typing first; click outside the box to undo the project.</li>
+  <li>The <i>Available microphones</i> and <i>Max sharers</i> settings aren't part of the project file, so undo doesn't cover them.</li>
+</ul>
+
+<h3>Automatic recovery</h3>
+<p>While you have unsaved changes, the program quietly saves a recovery copy <b>every minute</b>. If it ever closes unexpectedly, you'll be offered that copy the next time you start.
+A recovered session counts as <i>unsaved</i>, so you'll be asked where to save it. The recovery copy is removed once you save, or choose Discard on closing.</p>
+
+<!-- ============================================================ -->
+<h2 id="recipes">11. Common tasks</h2>
+
+<h3>Set up a song with DCAs</h3>
+<ol>
+  <li>Show step &rarr; select the song's scene and make sure its characters are listed and cast.</li>
+  <li>In the DCA box, <b>Add DCA&hellip;</b> for each group you fade together.</li>
+  <li>Click <b>Select without a DCA</b>, choose the DCA that most remaining people belong to, then use <b>Set DCA for selected</b>.
+      Repeat for the others, and for stragglers pick each row's DCA directly.</li>
+  <li>For a reprise later in the show, use <b>Copy to scenes&hellip;</b> from this scene.</li>
+</ol>
+
+<h3>Find out how many mics you really need</h3>
+<ol>
+  <li>Cast everyone, then go to Microphones and open the demand chart.</li>
+  <li>Read <i>Busiest scene</i> and <i>Fewest mics that could possibly work</i>.</li>
+  <li>Move <i>Available microphones</i> and <i>Max sharers</i> until the message turns green, then click Auto-Assign.</li>
+</ol>
+
+<h3>Recast an actor after a plan exists</h3>
+<ol>
+  <li>Change the actor on the Cast step. The out-of-date banner appears.</li>
+  <li>Click <b>Auto-Assign Microphones</b> again, or fix it in Manual mode.</li>
+  <li>If you'd rather not rebuild from scratch, swap just that actor in Manual mode and the Timeline updates at once.</li>
+</ol>
+
+<h3>Move one actor to a different mic for part of the show</h3>
+<ol>
+  <li>Review &amp; Export &rarr; Timeline. Right-click the actor in the first scene to change.</li>
+  <li>Choose <b>Move this scene to&hellip;</b>, or <b>Move entire block&hellip;</b> to move a whole run.</li>
+  <li>Click the actor's name afterward to highlight them and confirm the result.</li>
+</ol>
+
+<h3>Add a late scene</h3>
+<ol>
+  <li>Show step &rarr; <b>Add Scene</b>, set its pages so it lands in the right place, and add its characters.</li>
+  <li>Adding a scene doesn't trigger the out-of-date banner by itself. Casting it, or moving other scenes, can.
+      Check the demand chart for the new scene's bar.</li>
+</ol>
+
+<h3>Share a show between computers</h3>
+<p>Save the <code>.mpm2</code> file and copy it across. Everything is inside the one file.</p>
+
+<!-- ============================================================ -->
+<h2 id="faq">12. Troubleshooting &amp; FAQ</h2>
+
+<dl class="faq">
+  <dt>The Auto-Assign button is greyed out.</dt>
+  <dd>Nobody needs a mic yet. Make sure at least one scene has characters in it.</dd>
+
+  <dt>I can't give a character a DCA.</dt>
+  <dd>Two things are needed: the character must be <b>cast</b>, and the scene must have at least one <b>DCA</b> added to it.</dd>
+
+  <dt>The Excel export button is greyed out.</dt>
+  <dd>Either there is no mic plan yet, or the Timeline still has a red <b>UNASSIGNED</b> row. Give those actors a mic by right-clicking them in the Timeline.</dd>
+
+  <dt>A scene jumped to a different place in the list.</dt>
+  <dd>Scenes sort by page number. Check the Pages boxes for that scene.</dd>
+
+  <dt>There's a mic called "UNCAST: Something".</dt>
+  <dd>That character is in a scene but has no actor. Cast them and rebuild the plan.</dd>
+
+  <dt>A yellow "out of date" banner appeared.</dt>
+  <dd>The show changed after the plan was built. Read the banner, then rebuild, adjust, undo, or choose <i>Keep this plan anyway</i>. <a href="#mics-stale">More here.</a></dd>
+
+  <dt>My DCAs vanished after importing scenes.</dt>
+  <dd>DCAs are matched to the new scenes by <b>name</b>. If a scene's name changed in the spreadsheet, its DCAs can't be matched. Press <kbd>Ctrl</kbd>+<kbd>Z</kbd> to undo the import and keep the names the same.</dd>
+
+  <dt>An actor shows on two mics.</dt>
+  <dd>Either <i>multi-mic</i> is on in Manual mode, or a Timeline override moved them for a scene. Right-click the actor in the Timeline and choose <i>Clear override</i>, or check the Manual screen.</dd>
+
+  <dt>Auto-Assign says there is no feasible plan.</dt>
+  <dd>You don't have enough mics, or sharers, for the show. See <a href="#mics-trouble">When there is no plan</a>.</dd>
+
+  <dt>The program asked whether to recover a previous session.</dt>
+  <dd>It closed unexpectedly last time with unsaved work. Choose <b>Yes</b> to get it back (then save it), or <b>No</b> to start fresh.</dd>
+
+  <dt>Where did my mic count and max sharers go when I opened a file?</dt>
+  <dd>These two settings aren't stored in the file. Set them again on the Microphones step.</dd>
+
+  <dt>Something looks wrong, or I think I found a bug.</dt>
+  <dd>Press <kbd>Ctrl</kbd>+<kbd>Z</kbd> to step back, and email the details: what you clicked, what you expected, and what happened.</dd>
+</dl>
+
+<!-- ============================================================ -->
+<h2 id="reference">13. Quick reference</h2>
+
+<h3>Keyboard</h3>
+<table>
+  <tr><th style="width:240px">Keys</th><th>Does</th></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd> &hellip; <kbd>Ctrl</kbd>+<kbd>4</kbd></td><td>Go to Show, Cast, Microphones, Review &amp; Export</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Redo</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>Clear the actor highlight on the Timeline</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+click, <kbd>Shift</kbd>+click</td><td>Select several rows in a table</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Select every row in the table you're in</td></tr>
+  <tr><td><kbd>Enter</kbd></td><td>Confirm a new actor name typed in an Actor drop-down</td></tr>
+</table>
+
+<h3>Right-click menus</h3>
+<table>
+  <tr><th style="width:200px">Where</th><th>Options</th></tr>
+  <tr><td>Show step, character row</td><td>Set DCA for selected, Select everyone with no DCA, Remove from this scene, Rename character, Delete character from whole show</td></tr>
+  <tr><td>Timeline, actor cell</td><td>Move this scene / entire block to another mic, Select mic, Clear override</td></tr>
+  <tr><td>Timeline, UNASSIGNED row</td><td>Assign the actor to a mic</td></tr>
+</table>
+
+<h3>Where things are</h3>
+<table>
+  <tr><th style="width:240px">I want to&hellip;</th><th>Go to</th></tr>
+  <tr><td>Add scenes and who's in them</td><td>Show</td></tr>
+  <tr><td>Set up DCAs</td><td>Show (bottom of the scene)</td></tr>
+  <tr><td>Cast actors, create groups</td><td>Cast (or the Actor column on Show)</td></tr>
+  <tr><td>Check whether I have enough mics</td><td>Microphones &rarr; demand chart</td></tr>
+  <tr><td>Build the mic plan</td><td>Microphones &rarr; Auto-assign or Manual</td></tr>
+  <tr><td>See the whole plot</td><td>Review &amp; Export &rarr; Timeline</td></tr>
+  <tr><td>Export to Excel</td><td>Review &amp; Export &rarr; Final Output Preview</td></tr>
+  <tr><td>Import or export spreadsheets</td><td>File menu; Export buttons on Show and Cast</td></tr>
+  <tr><td>Open this guide</td><td>Help &rarr; User Guide</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="glossary">14. Glossary</h2>
+
+<dl class="faq">
+  <dt>Adjacent-scene swap</dt><dd>A mic changing hands between two scenes that run back-to-back. The program avoids these and flags the ones it can't.</dd>
+  <dt>Block</dt><dd>A run of consecutive scenes in which the same actor is on the same mic.</dd>
+  <dt>Casting group</dt><dd>A label (Leads, Ensemble&hellip;) used only to order the final mic numbers.</dd>
+  <dt>DCA</dt><dd>A group of actors faded together on the console, defined per scene.</dd>
+  <dt>Final Mic #</dt><dd>A mic's number in the final output, after casting groups are applied.</dd>
+  <dt>Internal Mic #</dt><dd>A mic's number while the plan was being built.</dd>
+  <dt>Mic pack</dt><dd>A mic and everyone who uses it over the show (one actor, or several who share it).</dd>
+  <dt>Mic user</dt><dd>An actor who is on stage at some point and so needs a mic.</dd>
+  <dt>Multi-mic</dt><dd>Letting one actor be on more than one mic.</dd>
+  <dt>Override</dt><dd>A change you make to the plan for one scene or block, for example moving an actor to a different mic for that stretch.</dd>
+  <dt>Sharing</dt><dd>Two or more actors using the same mic at different times.</dd>
+  <dt>UNASSIGNED row</dt><dd>A red Timeline row holding actors the program couldn't place on a single mic. Fill it in by hand before exporting.</dd>
+  <dt>UNCAST</dt><dd>A character in a scene who has no actor yet. A mic is reserved for them.</dd>
+  <dt>Wire number</dt><dd>The number used for an actor's wire (their entry on the console). Wires 1 to N match the N final mics.</dd>
+</dl>
+
+<footer>
+  <p><b>Mic Plot Master 2.0</b> &mdash; created by Chris. Questions, ideas or problems?
+  Email <a href="mailto:Chris3460@gmail.com">Chris3460@gmail.com</a>.</p>
+  <p><a href="#welcome">Back to the top</a></p>
+</footer>
+
+</main>
 </div>
-<div class="backtotop"><a href="#top">Back to contents</a></div>
 
-<h2 id="scenes">3. Scenes Tab</h2>
-<h3>Manual Entry</h3>
-<ul>
-  <li>Enter scene name and page range</li>
-  <li>Select characters appearing in that scene</li>
-  <li>Add new characters as needed</li>
-</ul>
-<h3>CSV Import</h3>
-<ul>
-  <li>Top row: scene names</li>
-  <li>Second row: page numbers</li>
-  <li>First column: character names</li>
-  <li>X indicates character appears in scene</li>
-</ul>
-<div class="note warn">
-If unsure how to format the CSV file, manually enter 1-2 scenes, then select <b>Download Character-Scene CSV</b> button
-<br>
-<br>
-When CSV is completed, select <b>File > Import Character_Scene_List CSV</b> to import the file.
-<br>
-<br>
-Scenes without characters are treated as intermissions.
-</div>
-<div class="backtotop"><a href="#top">Back to contents</a></div>
-
-<h2 id="cast">4. Cast Tab</h2>
-<h3>Manual Entry</h3>
-<ul>
-  <li>Click <b>Refresh From Project</b> to load all characters that were added on the scenes tab</li>
-  <li>Assign an actor to each character</li>
-  <li>Add new characters as needed by typing their name</li>
-  <li>If actor was already added to previous scene, their name will appear in the dropdown to select for additional characters.</li>
-</ul>
-<h3>CSV Import</h3>
-<ul>
-  <li>First Column: Character Names</li>
-  <li>Second Column: Actor names</li>  
-</ul>
-<div class="note warn">
-Clicking <b>Download Character-Actor CSV</b> button will download a properly formatted CSV file containg all characters added to the Scenes tab and any actors who have already been added to the Cast tab
-<br>
-<br>
-When CSV is completed, select <b>File > Import Character_Actor_List CSV</b> to import the file.
-</div>
-<div class="backtotop"><a href="#top">Back to contents</a></div>
-
-<h2 id="grouping">5. Grouping Tab (Optional)</h2>
-<ul>
-  <li>Leads group always exists</li>
-  <li>Create additional groups as needed</li>
-  <li>Groups affect ordering, not compatibility</li>
-</ul>
-<div class="backtotop"><a href="#top">Back to contents</a></div>
-
-<h2 id="constraints">6. Available Microphones & Max Shares</h2>
-<ul>
-  <li><strong>Available microphones</strong>: total packs</li>
-  <li><strong>Max shares per mic</strong>: limit per pack</li>
-</ul>
-<div class="note warn">
-The app will block impossible combinations.
-</div>
-<div class="backtotop"><a href="#top">Back to contents</a></div>
-
-<h2 id="manual">7. Manual Microphone Assignment</h2>
-<ul>
-  <li>View compatible actor groups</li>
-  <li>Identify forced solo actors</li>
-  <li>Assign actors per mic using dropdowns</li>
-</ul>
-<div class="note warn">
-Actors assigned to multiple mics must be resolved in the Timeline.
-</div>
-<div class="backtotop"><a href="#top">Back to contents</a></div>
-
-<h2 id="auto">8. Automatic Microphone Assignment</h2>
-<ul>
-  <li>Fast optimized assignment</li>
-  <li>Red text indicates risky swaps</li>
-</ul>
-<div class="backtotop"><a href="#top">Back to contents</a></div>
-
-<h2 id="timeline">9. Timeline & Risk Indicators</h2>
-<ul>
-  <li><strong>Green</strong>: first use</li>
-  <li><strong>Red</strong>: last use</li>
-  <li><strong>Yellow</strong>: single‑scene use</li>
-  <li>Black triangle: risky swap</li>
-</ul>
-<div class="backtotop"><a href="#top">Back to contents</a></div>
-
-<h2 id="final">10. Final Output Preview</h2>
-<p>
-Shows final mic assignments per actor and scene.
-</p>
-<div class="backtotop"><a href="#top">Back to contents</a></div>
-
-<h2 id="excel">11. Excel Workbook Exports</h2>
-<ul>
-  <li><strong>Mic Plot</strong></li>
-  <li><strong>Sharing</strong></li>
-  <li><strong>Mic List</strong></li>
-  <li><strong>Scenes</strong></li>
-</ul>
-<div class="backtotop"><a href="#top">Back to contents</a></div>
-
-<h2 id="support">12. Support & Optional Donation</h2>
-<div class="note good">
-<p><strong>Questions or suggestions:</strong>
-<a href="mailto:Chris3460@gmail.com">Chris3460@gmail.com</a>
-</p>
-
-<p><strong>Optional donation:</strong>
-<a href="https://venmo.com/code?user_id=2968534653075456460&created=1776955829">
-Support Mic Plot Master on Venmo
-</a>
-</p>
-
-<p class="subtitle">
-Donations are never required. Thank you for supporting theater.
-</p>
-</div>
-
-<p class="subtitle" style="margin-top:32px;">
-Version 2.0 — Created by Christopher Cass
-</p>
-
-</div>
+<script>
+// If a screenshot hasn't been added yet, show a clear "needed" box instead of a broken image.
+// As soon as the file is saved into the images folder, the real picture appears automatically.
+(function () {
+  function showPlaceholder(fig, img) {
+    if (fig.querySelector('.missing')) return;
+    var file = fig.getAttribute('data-file') || '';
+    var note = fig.getAttribute('data-note') || '';
+    var box = document.createElement('div');
+    box.className = 'missing';
+    box.innerHTML = '<strong>Screenshot needed</strong><code></code><span></span>';
+    box.querySelector('code').textContent = 'images/' + file;
+    box.querySelector('span').textContent = note;
+    img.style.display = 'none';
+    fig.insertBefore(box, img);
+  }
+  document.querySelectorAll('figure.shot').forEach(function (fig) {
+    var img = fig.querySelector('img');
+    if (!img) return;
+    if (img.complete && img.naturalWidth === 0) { showPlaceholder(fig, img); }
+    else { img.addEventListener('error', function () { showPlaceholder(fig, img); }); }
+  });
+})();
+</script>
 </body>
 </html>

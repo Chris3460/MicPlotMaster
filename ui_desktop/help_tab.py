@@ -79,7 +79,7 @@ class HelpTab(QWidget):
         footer.setStyleSheet("color: #555;")
         layout.addWidget(footer)
 
-        version_label = QLabel("Version 2.0 — Created by Chris")
+        version_label = QLabel("Version 3.0 — Created by Chris")
         version_label.setStyleSheet(
             "color: #777; font-size: 10pt; margin-top: 8px;"
         )
