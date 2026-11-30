@@ -79,7 +79,7 @@ STEPS = [
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Mic Plot Master 3.0.2")
+        self.setWindowTitle("Mic Plot Master 3.0.3")
 
         # -----------------------------
         # Project state
@@ -351,7 +351,7 @@ class MainWindow(QMainWindow):
     def _update_title(self):
         if not hasattr(self, "_saved_text"):
             return
-        self.setWindowTitle(f"{self._display_name()}[*] - Mic Plot Master 3.0.2")
+        self.setWindowTitle(f"{self._display_name()}[*] - Mic Plot Master 3.0.3")
         self.setWindowModified(self._is_dirty())
 
     def _mark_saved(self):
